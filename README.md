@@ -10,6 +10,10 @@ The GPIO order and the 58 matrix positions follow the [ZMK Lily58 shield](https:
 
 On BT, the number-row keys 1 through 5 select profiles 0 through 4. The two inner keys select profiles 0 and 1. The two thumb keys labeled BT CLR clear the active host bond. RMK also clears an individual profile's bond when you hold its profile key for five seconds. Braces and plus use shifted US-layout HID keycodes.
 
+## OLED displays
+
+Both halves use RMK's built-in OLED status screen. The configuration assumes the standard Lily58 128×32 SSD1306 modules at I²C address `0x3c`, with SDA on `P0_17` and SCL on `P0_20` on each nice!nano v2. If a screen is mounted upside down, set `rotation = 180` in that half's display table. [Lily58 display definition](https://github.com/zmkfirmware/zmk/blob/main/app/boards/shields/lily58/lily58.dtsi) · [nice!nano I²C pin assignment](https://github.com/zmkfirmware/zmk/blob/main/app/module/boards/nicekeyboards/nice_nano/nice_nano-pinctrl.dtsi)
+
 ## Build and package
 
 Use Rust stable with the ARM target, `arm-none-eabi-gcc` on PATH, and libclang discoverable by bindgen.
@@ -35,5 +39,4 @@ for half in [lily58-left lily58-right] {
 1. Double-tap reset on each controller to open its UF2 drive. Copy `lily58-left.uf2` to the left controller and `lily58-right.uf2` to the right. [nice!nano flashing instructions](https://nicekeyboards.com/docs/nice-nano/getting-started/#flashing-firmware-and-bootloaders)
 2. Power both halves and plug the left into USB. Check that keys on both halves register, especially the two inner keys and the eight thumb keys.
 3. Check Lower, Raise, the shifted symbols, and the Ctrl+GUI+Space shortcut. Then unplug USB, select a Bluetooth profile, and pair with **RMK Lily58**. Check profile switching and that the right half reconnects after a power cycle.
-
-The prototype covers the switch matrix and Bluetooth controls. OLED, encoder, and lighting support are outside this first build.
+4. With both halves connected, check that both OLEDs show the status screen and that the layer indicator changes when you hold Lower or Raise.
