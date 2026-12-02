@@ -55,7 +55,7 @@
             AR_thumbv7em_none_eabihf = "${armGcc}/bin/arm-none-eabi-ar";
           };
         in
-        {
+        rec {
           shell = pkgs.mkShell {
             packages = tools;
             env = buildEnv;
@@ -97,10 +97,18 @@
               runHook postInstall
             '';
           };
+
+          firmwareCheck = pkgs.runCommand "lily58-uf2-check" {
+            nativeBuildInputs = [ pkgs.python3 ];
+          } ''
+            python3 ${./nix/check-uf2.py} ${firmware} ${./keyboard.toml}
+            touch "$out"
+          '';
         };
     in
     {
       devShells = forLinux (system: { default = (forHost system).shell; });
       packages = forLinux (system: { default = (forHost system).firmware; });
+      checks = forLinux (system: { firmware = (forHost system).firmwareCheck; });
     };
 }
