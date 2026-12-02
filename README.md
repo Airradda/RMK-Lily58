@@ -16,6 +16,18 @@ Both halves use RMK's built-in OLED status screen. The configuration assumes the
 
 ## Build and package
 
+### With Nix
+
+Build both halves with the locked toolchain on Linux.
+
+```nu
+nix build path:.
+```
+
+The images are `result/lily58-left.uf2` and `result/lily58-right.uf2`. Use `nix develop path:.` to get Rust, the Cortex-M target, ARM GCC, libclang, and the UF2 tools for local development. The explicit `path:.` works in a non-colocated Jujutsu workspace.
+
+### Without Nix
+
 Use Rust stable with the ARM target, `arm-none-eabi-gcc` on PATH, and libclang discoverable by bindgen.
 
 ```nu

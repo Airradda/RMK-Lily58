@@ -1,0 +1,106 @@
+{
+  description = "RMK firmware for the Lily58 split keyboard";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    rust-overlay.url = "github:oxalica/rust-overlay";
+    rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs =
+    { nixpkgs, rust-overlay, ... }:
+    let
+      lib = nixpkgs.lib;
+      forLinux = lib.genAttrs [ "x86_64-linux" "aarch64-linux" ];
+      target = "thumbv7em-none-eabihf";
+      forHost =
+        system:
+        let
+          pkgs = import nixpkgs {
+            inherit system;
+            overlays = [ rust-overlay.overlays.default ];
+          };
+          rust = pkgs.rust-bin.stable."1.100.1".minimal.override {
+            targets = [ target ];
+          };
+          rustPlatform = pkgs.makeRustPlatform {
+            cargo = rust;
+            rustc = rust;
+          };
+          armGcc = pkgs.pkgsCross.arm-embedded.stdenv.cc;
+          # Expose the ARM tools without replacing the host compiler in stdenv.
+          armTools = pkgs.linkFarm "lily58-arm-tools" [
+            {
+              name = "bin";
+              path = "${armGcc}/bin";
+            }
+          ];
+          hexToUf2 = pkgs.rustPlatform.buildRustPackage (finalAttrs: {
+            pname = "cargo-hex-to-uf2";
+            version = "0.1.2";
+            src = pkgs.fetchCrate {
+              inherit (finalAttrs) pname version;
+              hash = "sha256-5s7tn/rlZPeB+JjumX+NYOCCaY0Q2UoQQAyj47OcLAU=";
+            };
+            cargoHash = "sha256-4bNL5W0OF8NbRTFhDrArdpjRsSWoTwnnTDcPcOvPSNU=";
+          });
+          tools = [
+            rust
+            armTools
+            hexToUf2
+          ];
+          buildEnv = {
+            LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
+            CC_thumbv7em_none_eabihf = "${armGcc}/bin/arm-none-eabi-gcc";
+            AR_thumbv7em_none_eabihf = "${armGcc}/bin/arm-none-eabi-ar";
+          };
+        in
+        {
+          shell = pkgs.mkShell {
+            packages = tools;
+            env = buildEnv;
+          };
+
+          firmware = rustPlatform.buildRustPackage {
+            pname = "rmk-lily58";
+            inherit ((lib.importTOML ./Cargo.toml).package) version;
+            src = lib.fileset.toSource {
+              root = ./.;
+              fileset = lib.fileset.unions [
+                ./.cargo/config.toml
+                ./Cargo.toml
+                ./Cargo.lock
+                ./build.rs
+                ./keyboard.toml
+                ./memory.x
+                ./src
+              ];
+            };
+            cargoLock.lockFile = ./Cargo.lock;
+            nativeBuildInputs = tools;
+            env = buildEnv;
+            # These are bare-metal binaries and can't run on the build host.
+            doCheck = false;
+            auditable = false;
+            buildPhase = ''
+              runHook preBuild
+              cargo build --target ${target} --release --locked --offline --bins -j "$NIX_BUILD_CORES"
+              runHook postBuild
+            '';
+            installPhase = ''
+              runHook preInstall
+              mkdir -p "$out"
+              for half in lily58-left lily58-right; do
+                arm-none-eabi-objcopy -O ihex "target/${target}/release/$half" "$half.hex"
+                cargo hex-to-uf2 --input-path "$half.hex" --output-path "$out/$half.uf2" --family nrf52840
+              done
+              runHook postInstall
+            '';
+          };
+        };
+    in
+    {
+      devShells = forLinux (system: { default = (forHost system).shell; });
+      packages = forLinux (system: { default = (forHost system).firmware; });
+    };
+}
