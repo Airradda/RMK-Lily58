@@ -1,0 +1,103 @@
+[keyboard]
+name = "RMK Lily58"
+# Prototype USB IDs from the upstream RMK split example.
+vendor_id = 0x4c4b
+product_id = 0x4643
+board = "nice!nano_v2"
+
+[layout]
+rows = 5
+cols = 12
+# ZMK Lily58 order. The two inner keys share the thumb row electrically.
+map = """
+(0,0) (0,1) (0,2) (0,3) (0,4) (0,5)             (0,6) (0,7) (0,8) (0,9) (0,10) (0,11)
+(1,0) (1,1) (1,2) (1,3) (1,4) (1,5)             (1,6) (1,7) (1,8) (1,9) (1,10) (1,11)
+(2,0) (2,1) (2,2) (2,3) (2,4) (2,5)             (2,6) (2,7) (2,8) (2,9) (2,10) (2,11)
+(3,0) (3,1) (3,2) (3,3) (3,4) (3,5) (4,5) (4,6) (3,6) (3,7) (3,8) (3,9) (3,10) (3,11)
+      (4,1) (4,2) (4,3) (4,4)                         (4,7) (4,8) (4,9) (4,10)
+"""
+
+[keymap]
+layers = 4
+
+[aliases]
+lbrace = "WM(LeftBracket, LShift)"
+rbrace = "WM(RightBracket, LShift)"
+plus = "WM(Equal, LShift)"
+
+# Base
+[[keymap.layer]]
+keys = """
+Escape Kc1   Kc2  Kc3  Kc4  Kc5                        Kc6    Kc7       Kc8   Kc9    Kc0       Grave
+Tab    Q     W    E    R    T                          Y      U         I     O      P         Minus
+LCtrl  A     S    D    F    G                          H      J         K     L      Semicolon Quote
+LShift Z     X    C    V    B    @lbrace @rbrace        N      M         Comma Dot    Slash     RShift
+       LAlt  MO(1) LGui     Space                             Enter     Backspace MO(2) RGui
+"""
+
+# Lower
+[[keymap.layer]]
+keys = """
+Grave  F1    F2    F3   F4   F5                                 F6  F7    F8      F9      F10   F11
+Tab    F6    F7    F8   F9   F10                                F7  F8    F9      F10     F11   F12
+_      Kc6   Kc7   Kc8  Kc9  Kc0                                Kc6 Kc7   Kc8     Kc9     Kc0   Grave
+_      _     _     _    _    _    WM(Space, LCtrl | LGui) _      _   Minus @plus   @lbrace @rbrace Backslash
+       _     _     Backspace Enter                                 _     _       MO(3)   _
+"""
+
+# Raise
+[[keymap.layer]]
+keys = """
+F1    F2    F3    F4   F5   F6         F7    F8     F9      F10     F11     F12
+Grave Kc1   Kc2   Kc3  Kc4  Kc5        Kc6   Kc7    Kc8     Kc9     Kc0     PrintScreen
+_     _     _     _    _    _          Home  Left   Down    Up      Right   End
+_     _     _     _    _    _    _  _  @plus Minus  Equal   @lbrace @rbrace Backslash
+      _     MO(3) _    _                     Pause  Delete  _       _
+"""
+
+# BT
+[[keymap.layer]]
+keys = """
+_     User0 User1 User2 User3 User4              _ _ _     _     _ _
+_     _     _     _     _     _                  _ _ _     _     _ _
+_     _     _     _     _     _                  _ _ _     _     _ _
+_     _     _     _     _     _     User0 User1  _ _ _     _     _ _
+      _     _     _     User7                   User7 _ _ _
+"""
+
+[rmk]
+ble_profiles_num = 5
+
+[host]
+vial_enabled = false
+
+[ble]
+enabled = true
+
+[storage]
+start_addr = 0xA0000
+
+[split]
+connection = "ble"
+
+[split.central]
+rows = 5
+cols = 6
+row_offset = 0
+col_offset = 0
+
+[split.central.matrix]
+matrix_type = "normal"
+row_pins = ["P0_24", "P1_00", "P0_11", "P1_04", "P1_06"]
+col_pins = ["P0_02", "P1_15", "P1_13", "P1_11", "P0_10", "P0_09"]
+
+[[split.peripheral]]
+rows = 5
+cols = 6
+row_offset = 0
+col_offset = 6
+
+[split.peripheral.matrix]
+matrix_type = "normal"
+row_pins = ["P0_24", "P1_00", "P0_11", "P1_04", "P1_06"]
+col_pins = ["P0_09", "P0_10", "P1_11", "P1_13", "P1_15", "P0_02"]
