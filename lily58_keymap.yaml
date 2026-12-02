@@ -1,0 +1,238 @@
+layout: { zmk_keyboard: lily58 }
+layers:
+  Base:
+    - ESC
+    - "1"
+    - "2"
+    - "3"
+    - "4"
+    - "5"
+    - "6"
+    - "7"
+    - "8"
+    - "9"
+    - "0"
+    - "`"
+    - TAB
+    - Q
+    - W
+    - E
+    - R
+    - T
+    - Y
+    - U
+    - I
+    - O
+    - P
+    - "-"
+    - LCTRL
+    - A
+    - S
+    - D
+    - F
+    - G
+    - H
+    - J
+    - K
+    - L
+    - ;
+    - "'"
+    - LSHFT
+    - Z
+    - X
+    - C
+    - V
+    - B
+    - "{"
+    - "}"
+    - N
+    - M
+    - ","
+    - .
+    - /
+    - RSHFT
+    - LALT
+    - Lower
+    - LGUI
+    - SPACE
+    - RET
+    - BSPC
+    - Raise
+    - RGUI
+  Lower:
+    - "`"
+    - F1
+    - F2
+    - F3
+    - F4
+    - F5
+    - F6
+    - F7
+    - F8
+    - F9
+    - F10
+    - F11
+    - TAB
+    - F6
+    - F7
+    - F8
+    - F9
+    - F10
+    - F7
+    - F8
+    - F9
+    - F10
+    - F11
+    - F12
+    - { t: ▽, type: trans }
+    - "6"
+    - "7"
+    - "8"
+    - "9"
+    - "0"
+    - "6"
+    - "7"
+    - "8"
+    - "9"
+    - "0"
+    - "`"
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - Ctl+Gui+Space
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - "-"
+    - "+"
+    - "{"
+    - "}"
+    - \
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - BSPC
+    - { t: RET, type: held }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - BT
+    - { t: ▽, type: trans }
+  Raise:
+    - F1
+    - F2
+    - F3
+    - F4
+    - F5
+    - F6
+    - F7
+    - F8
+    - F9
+    - F10
+    - F11
+    - F12
+    - "`"
+    - "1"
+    - "2"
+    - "3"
+    - "4"
+    - "5"
+    - "6"
+    - "7"
+    - "8"
+    - "9"
+    - "0"
+    - PRSC
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - HOME
+    - LEFT
+    - DOWN
+    - UP
+    - RIGHT
+    - END
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - "+"
+    - "-"
+    - "="
+    - "{"
+    - "}"
+    - \
+    - { t: ▽, type: trans }
+    - BT
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - PAUSE
+    - DEL
+    - { type: held }
+    - { t: ▽, type: trans }
+  BT:
+    - { t: ▽, type: trans }
+    - { t: BT, h: "0" }
+    - { t: BT, h: "1" }
+    - { t: BT, h: "2" }
+    - { t: BT, h: "3" }
+    - { t: BT, h: "4" }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: BT, h: "0" }
+    - { t: BT, h: "1" }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - BT CLR
+    - BT CLR
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
+    - { t: ▽, type: trans }
