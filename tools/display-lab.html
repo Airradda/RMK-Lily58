@@ -81,7 +81,7 @@
   .lab-field { display: grid; gap: 4px; min-width: 0; }
   .lab-field > span { font-weight: 550; }
   .lab-field :is(input, select) { width: 100%; min-width: 0; }
-  .lab-field[data-font], .lab-field[data-custom] { grid-column: 1 / -1; }
+  .lab-field[data-font], .lab-field[data-custom], .lab-field[data-action-sample] { grid-column: 1 / -1; }
   .lab-checks, .lab-buttons, .lab-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .lab-checks label { display: inline-flex; align-items: center; gap: 3px; min-height: 28px; }
   .lab-tabs { padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
@@ -197,6 +197,8 @@
           <label class="lab-field"><span>Words per minute</span><input name="wpm" type="number" min="0" max="65535" value="72"></label>
           <label class="lab-field"><span>Left battery (%)</span><input name="leftBattery" type="number" min="0" max="100" value="82"></label>
           <label class="lab-field"><span>Right battery (%)</span><input name="rightBattery" type="number" min="0" max="100" value="75"></label>
+          <label class="lab-field" data-action-sample><span>Last action sample</span><input name="lastAction" type="text" maxlength="24" list="lab-action-samples" value="MACRO 1"></label>
+          <datalist id="lab-action-samples"><option value="MACRO 1"><option value="TAP DANCE"><option value="DOUBLE TAP"><option value="COMBO"></datalist>
         </div>
         <div class="lab-checks" role="group" aria-label="Connection and sleep">
           <label><input type="checkbox" name="hostConnected" checked> Host BLE</label>
@@ -218,6 +220,12 @@
         <div class="lab-fields">
           <label class="lab-field"><span>X (px)</span><input type="number" name="x" min="0" max="67" step="1"></label>
           <label class="lab-field"><span>Y (px)</span><input type="number" name="y" min="0" max="159" step="1"></label>
+          <label class="lab-field"><span>Element scale</span><select name="scale">
+            <option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option>
+          </select></label>
+          <label class="lab-field" data-modifier-layout hidden><span>Modifier layout</span><select name="modifierLayout">
+            <option value="grid">Two rows</option><option value="row">One row</option>
+          </select></label>
           <label class="lab-field" data-font><span>Bitmap font</span><select name="font">
             <option value="5x8">5 × 8</option><option value="6x9">6 × 9</option>
             <option value="7x13">7 × 13 bold</option><option value="9x18">9 × 18 bold</option><option value="10x20">10 × 20</option>
@@ -254,6 +262,7 @@
             <label><input type="checkbox" name="rotated"> Rotate 180°</label>
           </div>
           <div class="lab-buttons">
+            <button type="button" id="lab-glance">Apply glance preset</button>
             <button type="button" id="lab-copy">Copy layout to right</button>
             <button type="button" id="lab-reset">Restore firmware layout</button>
           </div>
@@ -283,9 +292,13 @@
   const viewport = root.querySelector(".lab-stage-viewport");
   const artboards = root.querySelector(".lab-artboards");
   const layerList = root.querySelector(".lab-layer-list");
+  const scaledElement = document.createElement("canvas");
+  const scaledContext = scaledElement.getContext("2d");
   const width = 68;
   const height = 160;
   const sides = ["left", "right"];
+  const scales = [1, 1.5, 2, 3, 4];
+  const modifierLayouts = { grid: { w: 19, h: 30, columns: 2 }, row: { w: 41, h: 10, columns: 4 } };
 
   // Public-domain X.Org bitmaps, in the ASCII atlas layout from embedded-graphics 0.8.1.
   // Each row of the atlas contains 16 glyphs, stored most-significant bit first.
@@ -303,11 +316,12 @@
     wpmLabel: { name: "WPM label", x: 34, y: 35, font: "7x13" },
     wpm: { name: "WPM value", x: 34, y: 49, font: "10x20" },
     connection: { name: "Connection", x: 57, y: 2, w: 9, h: 21 },
-    modifiers: { name: "Modifiers", x: 24, y: 88, w: 19, h: 30 },
+    modifiers: { name: "Modifiers", x: 24, y: 88 },
     locks: { name: "Lock indicators", x: 2, y: 150, w: 4, h: 10 },
-    battery: { name: "Battery", x: 39, y: 151, w: 29, h: 9 },
-    custom: { name: "Custom text", x: 34, y: 125, font: "7x13", text: "LILY58" },
-    bitmap: { name: "Custom bitmap", x: 26, y: 123 },
+    battery: { name: "Battery", x: 39, y: 151, w: 32, h: 9 },
+    lastAction: { name: "Last action", x: 34, y: 102, font: "6x9", hidden: true },
+    custom: { name: "Custom text", x: 34, y: 125, font: "7x13", text: "LILY58", hidden: true },
+    bitmap: { name: "Custom bitmap", x: 26, y: 123, hidden: true },
   };
   const rowBytes = width => Math.ceil(width / 8);
   const blankBitmap = (width, height) => ({ width, height, bytes: Array(rowBytes(width) * height).fill(0) });
@@ -318,10 +332,12 @@
       id, {
         x: element.x,
         y: element.y,
-        visible: id !== "custom" && id !== "bitmap",
+        visible: !element.hidden,
+        scale: 1,
         ...(element.font ? { font: element.font } : {}),
         ...(id === "custom" ? { text: element.text } : {}),
         ...(id === "bitmap" ? { bitmap: blankBitmap(16, 16) } : {}),
+        ...(id === "modifiers" ? { modifierLayout: "grid" } : {}),
       },
     ])),
   });
@@ -431,6 +447,20 @@
     }
   }
 
+  function bitmapAtScale(item, box) {
+    const source = item.bitmap;
+    if (item.scale === 1) return source;
+    const bitmap = blankBitmap(Math.min(box.w, width - box.x), Math.min(box.h, height - box.y));
+    for (let y = 0; y < bitmap.height; y++) {
+      for (let x = 0; x < bitmap.width; x++) {
+        const sourceX = Math.floor(x * source.width / box.w);
+        const sourceY = Math.floor(y * source.height / box.h);
+        if (bitmapPixel(source, sourceX, sourceY)) setBitmapPixel(bitmap, x, y, true);
+      }
+    }
+    return bitmap;
+  }
+
   function drawBitmapEditor(item) {
     const bitmap = item.bitmap;
     if (bitmapCanvas.width !== bitmap.width || bitmapCanvas.height !== bitmap.height) {
@@ -445,9 +475,10 @@
       ctx.fillRect(cursor.x + .25, cursor.y + .25, .5, .5);
     }
     if (firmwareBitmap.open) {
+      const exported = bitmapAtScale(item, bounds("bitmap", item));
       const lines = [];
-      for (let i = 0; i < bitmap.bytes.length; i += 12) {
-        lines.push("    " + bitmap.bytes.slice(i, i + 12)
+      for (let i = 0; i < exported.bytes.length; i += 12) {
+        lines.push("    " + exported.bytes.slice(i, i + 12)
           .map(byte => "0x" + byte.toString(16).padStart(2, "0")).join(", ") + ",");
       }
       rustField.value = [
@@ -456,7 +487,7 @@
         "const BITMAP: &[u8] = &[",
         ...lines,
         "];",
-        "let bitmap = ImageRaw::<BinaryColor>::new(BITMAP, " + bitmap.width + ");",
+        "let bitmap = ImageRaw::<BinaryColor>::new(BITMAP, " + exported.width + ");",
         "let _ = Image::new(&bitmap, Point::new(" + item.x + ", " + item.y + ")).draw(&mut self.frame);",
       ].join("\n");
     }
@@ -467,6 +498,7 @@
       case "layer": return state.layer.value;
       case "wpmLabel": return "WPM";
       case "wpm": return String(clamp(Number(state.wpm.value), 65535));
+      case "lastAction": return state.lastAction.value;
       case "custom": return item.text;
       default: return "";
     }
@@ -499,7 +531,7 @@
     });
   }
 
-  function statusIcon(ctx, id, side, x, y, background) {
+  function statusIcon(ctx, id, item, side, x, y, background) {
     if (id === "connection") {
       const connected = side === "left" ? state.hostConnected.checked : state.splitConnected.checked;
       drawRows(ctx, ["..#####..", ".##..###.", "###...###", "###.#..##", "#...##..#",
@@ -514,9 +546,10 @@
         ["alt", [0x18, 0x24, 0x42, 0x7e, 0x42, 0x42, 0, 0]],
         ["gui", [0, 0x6c, 0x6c, 0, 0x6c, 0x6c, 0, 0]],
       ];
+      const { columns } = modifierLayouts[item.modifierLayout];
       modifiers.forEach(([key, rows], i) => {
-        const left = x + i % 2 * 11;
-        const top = y + Math.floor(i / 2) * 20;
+        const left = x + i % columns * 11;
+        const top = y + Math.floor(i / columns) * 20;
         rows.forEach((row, dy) => {
           for (let dx = 0; dx < 8; dx++) {
             if (row & (0x80 >> dx)) ctx.fillRect(left + dx, top + dy, 1, 1);
@@ -530,22 +563,61 @@
     } else {
       const pct = clamp(Number(state[side + "Battery"].value), 100);
       const label = pct + "%";
-      bitmapText(ctx, label, "6x9", x + 21 - label.length * 6, y + 1);
-      ctx.fillRect(x + 25, y, 3, 1);
-      ctx.fillRect(x + 24, y + 1, 5, 8);
+      // Leave room for all four characters in 100%.
+      bitmapText(ctx, label, "6x9", x + 24 - label.length * 6, y + 1);
+      ctx.fillRect(x + 28, y, 3, 1);
+      ctx.fillRect(x + 27, y + 1, 5, 8);
       ctx.save();
       ctx.fillStyle = background;
-      ctx.fillRect(x + 25, y + 2, 3, 6 - Math.ceil(pct * 6 / 100));
+      ctx.fillRect(x + 28, y + 2, 3, 6 - Math.ceil(pct * 6 / 100));
       ctx.restore();
     }
   }
 
-  function bounds(id, item) {
-    if (item.bitmap) return { x: item.x, y: item.y, w: item.bitmap.width, h: item.bitmap.height };
-    if (!item.font) return { x: item.x, y: item.y, w: elements[id].w, h: elements[id].h };
+  function nativeSize(id, item) {
+    if (item.bitmap) return { w: item.bitmap.width, h: item.bitmap.height };
+    if (id === "modifiers") return modifierLayouts[item.modifierLayout];
+    if (!item.font) return elements[id];
     const [w, h] = fonts[item.font];
-    const textWidth = Math.max(1, textFor(id, item).length * w);
-    return { x: item.x - Math.floor(textWidth / 2), y: item.y, w: textWidth, h };
+    return { w: Math.max(1, textFor(id, item).length * w), h };
+  }
+
+  function bounds(id, item) {
+    const native = nativeSize(id, item);
+    const w = Math.round(native.w * item.scale);
+    const h = Math.round(native.h * item.scale);
+    // Keep the battery's saved anchor compatible with drafts made before scaling.
+    const offset = id === "battery" ? Math.round(3 * item.scale) : 0;
+    const anchor = item.font ? Math.floor(w / 2) : offset;
+    return { x: item.x - anchor, y: item.y, w, h };
+  }
+
+  function fitElement(id, item) {
+    const box = bounds(id, item);
+    const anchor = item.x - box.x;
+    item.x = clamp(clamp(box.x, Math.max(0, width - box.w)) + anchor, width - 1);
+    item.y = clamp(box.y, Math.max(0, height - box.h));
+  }
+
+  function drawElement(ctx, id, item, side, ink, background) {
+    const box = bounds(id, item);
+    if (item.bitmap) {
+      drawBitmap(ctx, bitmapAtScale(item, box), box.x, box.y, ink, background);
+      return;
+    }
+    if (item.scale === 1) {
+      if (item.font) bitmapText(ctx, textFor(id, item), item.font, box.x, box.y);
+      else statusIcon(ctx, id, item, side, box.x, box.y, background);
+      return;
+    }
+    const native = nativeSize(id, item);
+    scaledElement.width = native.w;
+    scaledElement.height = native.h;
+    scaledContext.fillStyle = ink;
+    if (item.font) bitmapText(scaledContext, textFor(id, item), item.font, 0, 0);
+    else statusIcon(scaledContext, id, item, side, 0, 0, background);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(scaledElement, box.x, box.y, box.w, box.h);
   }
 
   function render() {
@@ -576,7 +648,9 @@
         outline.style.width = `${box.w / width * 100}%`;
         outline.style.height = `${box.h / height * 100}%`;
       }
-      canvas.setAttribute("aria-label", side + " display, " + (asleep ? "asleep" : state.layer.value + ", " + state.wpm.value + " words per minute"));
+      const readout = [state.layer.value, state.wpm.value + " words per minute"];
+      if (layout.items.lastAction.visible && state.lastAction.value) readout.push("Last action " + state.lastAction.value);
+      canvas.setAttribute("aria-label", side + " display, " + (asleep ? "asleep" : readout.join(", ")));
       ctx.fillStyle = background;
       ctx.fillRect(0, 0, width, height);
       if (asleep) continue;
@@ -588,14 +662,19 @@
       ctx.fillStyle = ink;
       for (const [id, item] of Object.entries(layout.items)) {
         if (!item.visible) continue;
-        const box = bounds(id, item);
-        if (item.font) bitmapText(ctx, textFor(id, item), item.font, box.x, box.y);
-        else if (item.bitmap) drawBitmap(ctx, item.bitmap, box.x, box.y, ink, background);
-        else statusIcon(ctx, id, side, box.x, box.y, background);
+        drawElement(ctx, id, item, side, ink, background);
       }
       ctx.restore();
     }
-    if (mode === "layout" && currentItem().bitmap) drawBitmapEditor(currentItem());
+    if (mode === "layout") {
+      const item = currentItem();
+      const box = bounds(selection.id, item);
+      const clipped = box.x < 0 || box.y < 0 || box.x + box.w > width || box.y + box.h > height;
+      const position = item.font ? " X is the text center." : "";
+      const hint = root.querySelector("#lab-hint");
+      hint.textContent = `${box.w} × ${box.h} px.${clipped ? " Clipped by the panel edge." : ""}${position}`;
+      if (item.bitmap) drawBitmapEditor(item);
+    }
   }
 
   function syncEditor() {
@@ -606,10 +685,13 @@
     root.querySelector("#lab-element-title").textContent = elements[id].name;
     editor.x.value = item.x;
     editor.y.value = item.y;
+    editor.scale.value = item.scale;
     editor.inverted.checked = layout.inverted;
     editor.rotated.checked = layout.rotated;
     root.querySelector("[data-font]").hidden = !item.font;
     root.querySelector("[data-custom]").hidden = id !== "custom";
+    root.querySelector("[data-modifier-layout]").hidden = id !== "modifiers";
+    if (id === "modifiers") editor.modifierLayout.value = item.modifierLayout;
     bitmapEditor.hidden = !item.bitmap;
     if (item.bitmap) {
       editor.bitmapWidth.value = item.bitmap.width;
@@ -621,7 +703,6 @@
     }
     if (item.font) editor.font.value = item.font;
     if (id === "custom") editor.text.value = item.text;
-    root.querySelector("#lab-hint").textContent = item.font ? "X is the text center." : "X and Y mark the top-left corner.";
     root.querySelector("#lab-copy").textContent = "Copy layout to " + (side === "left" ? "right" : "left");
   }
 
@@ -653,8 +734,12 @@
     const item = currentItem();
     if (name === "x" || name === "y") {
       if (value !== "") item[name] = clamp(Number(value), name === "x" ? width - 1 : height - 1);
+    } else if (name === "scale" || name === "modifierLayout" || name === "font") {
+      item[name] = name === "scale" ? Number(value) : value;
+      fitElement(selection.id, item);
+      syncEditor();
     } else if (name === "inverted" || name === "rotated") currentLayout()[name] = checked;
-    else if (name === "font" || name === "text") item[name] = value;
+    else if (name === "text") item.text = value;
     render();
   });
   layoutForm.addEventListener("change", event => {
@@ -671,6 +756,7 @@
         }
       }
       item.bitmap = resized;
+      fitElement("bitmap", item);
       syncEditor();
       render();
     } else if (name === "x" || name === "y") syncEditor();
@@ -816,8 +902,7 @@
       }
       if (pendingImages.get(target) !== file) return;
       target.bitmap = bitmap;
-      target.x = clamp(target.x, width - bitmap.width);
-      target.y = clamp(target.y, height - bitmap.height);
+      fitElement("bitmap", target);
       target.visible = true;
       if (currentItem() === target) {
         syncEditor();
@@ -829,6 +914,13 @@
         bitmapMessage.value = "Could not import the image. " + error.message;
       }
     }
+  });
+
+  root.querySelector("#lab-glance").addEventListener("click", () => {
+    const { battery, modifiers } = currentLayout().items;
+    Object.assign(battery, { x: 8, y: 140, scale: 2, visible: true });
+    Object.assign(modifiers, { x: 3, y: 122, scale: 1.5, modifierLayout: "row", visible: true });
+    selectItem(selection.side, "battery");
   });
 
   root.querySelector("#lab-copy").addEventListener("click", () => {
@@ -867,6 +959,10 @@
             if (Number.isFinite(imported[coord])) item[coord] = clamp(imported[coord], max);
           }
           if (typeof imported.visible === "boolean") item.visible = imported.visible;
+          if (scales.includes(imported.scale)) item.scale = imported.scale;
+          if (id === "modifiers" && Object.hasOwn(modifierLayouts, imported.modifierLayout)) {
+            item.modifierLayout = imported.modifierLayout;
+          }
           if (item.font && Object.hasOwn(fonts, imported.font)) item.font = imported.font;
           if (id === "custom" && typeof imported.text === "string") item.text = imported.text.slice(0, 24);
           if (id === "bitmap" && imported.bitmap !== undefined) {
