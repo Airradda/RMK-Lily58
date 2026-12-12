@@ -69,6 +69,12 @@ _     _     _     _     _     _     User0 User1  _ _ _     _     _ _
 [rmk]
 ble_profiles_num = 5
 
+[event.layer_change]
+# Leave room for press and release updates while the display or split link is busy.
+channel_size = 4
+pubs = 2
+subs = 1
+
 [host]
 vial_enabled = false
 

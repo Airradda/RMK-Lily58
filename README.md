@@ -12,7 +12,7 @@ On BT, the number-row keys 1 through 5 select profiles 0 through 4. The two inne
 
 ## nice!view displays
 
-Both halves use RMK's status renderer on a portrait 160×68 nice!view memory LCD. The [display driver](src/nice_view.rs) uses the standard adapter wiring with chip select on `P0_06`, MOSI on `P0_17`, and clock on `P0_20`. It keeps the panel's VCOM signal alternating during sleep and renders from keyboard status events. [nice!view pinout](https://nicekeyboards.com/docs/nice-view/pinout-schematic/) · [ZMK adapter wiring](https://github.com/zmkfirmware/zmk/tree/main/app/boards/shields/nice_view_adapter)
+Both nice!view displays show the active layer by name and the typing speed in words per minute. The [display driver](src/nice_view.rs) uses the standard adapter wiring with chip select on `P0_06`, MOSI on `P0_17`, and clock on `P0_20`. It keeps the panel's VCOM signal alternating during sleep. [nice!view pinout](https://nicekeyboards.com/docs/nice-view/pinout-schematic/) · [ZMK adapter wiring](https://github.com/zmkfirmware/zmk/tree/main/app/boards/shields/nice_view_adapter)
 
 On the nice!nano v2, the driver brings `P0_13` high to enable external VCC and waits 50 ms before using SPI. [ZMK nice!nano v2 board definition](https://github.com/zmkfirmware/zmk/blob/v0.2/app/boards/arm/nice_nano/nice_nano_v2.dts)
 
@@ -55,7 +55,7 @@ for half in [lily58-left lily58-right] {
 1. Double-tap reset on each controller to open its UF2 drive. Copy `lily58-left.uf2` to the left controller and `lily58-right.uf2` to the right. [nice!nano flashing instructions](https://nicekeyboards.com/docs/nice-nano/getting-started/#flashing-firmware-and-bootloaders)
 2. Power both halves and plug the left into USB. Check that keys on both halves register, especially the two inner keys and the eight thumb keys.
 3. Check Lower, Raise, the shifted symbols, and the Ctrl+GUI+Space shortcut. Then unplug USB, select a Bluetooth profile, and pair with **RMK Lily58**. Check profile switching and that the right half reconnects after a power cycle.
-4. With both halves connected, check that both nice!view displays show the status screen and that the layer indicator changes when you hold Lower or Raise.
+4. With both halves connected, check that both screens read `BASE`. Hold Lower or Raise and check for `LOWER` or `RAISE`. Hold both for `BT`, then release both to return to `BASE`.
 
 ### If Linux reports an input/output error during the copy
 

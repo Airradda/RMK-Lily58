@@ -1,4 +1,4 @@
-use core::convert::Infallible;
+use core::{convert::Infallible, fmt::Write as _};
 
 use embassy_nrf::{
     Peri, bind_interrupts,
@@ -7,7 +7,16 @@ use embassy_nrf::{
     spim::{self, Spim},
 };
 use embassy_time::Timer;
-use embedded_graphics::{pixelcolor::BinaryColor, prelude::*};
+use embedded_graphics::{
+    mono_font::{
+        MonoTextStyle,
+        ascii::{FONT_7X13_BOLD, FONT_9X18_BOLD, FONT_10X20},
+    },
+    pixelcolor::BinaryColor,
+    prelude::*,
+    primitives::Rectangle,
+    text::{Alignment, Baseline, Text, TextStyleBuilder},
+};
 use rmk::{
     display::{DisplayRenderer, OledRenderer, RenderContext},
     event::{
@@ -15,6 +24,7 @@ use rmk::{
         LedIndicatorEvent, ModifierEvent, PeripheralBatteryEvent, PeripheralConnectedEvent,
         SleepStateEvent, WpmUpdateEvent,
     },
+    heapless::String,
     macros::processor,
 };
 
@@ -80,7 +90,7 @@ impl NiceView {
         self.vcom ^= VCOM;
         let vcom_command = [self.vcom, 0];
         let bytes = if self.dirty {
-            self.renderer.render(&self.context, &mut self.frame);
+            self.render_status();
             self.frame.0[0] = WRITE | self.vcom;
             &self.frame.0[..]
         } else {
@@ -100,9 +110,63 @@ impl NiceView {
         }
     }
 
+    fn render_status(&mut self) {
+        self.renderer.render(&self.context, &mut self.frame);
+        if self.context.sleeping {
+            return;
+        }
+
+        // Replace RMK's two small readouts, keeping the connection icon and lower status area.
+        let _ = self.frame.fill_solid(
+            &Rectangle::new(Point::zero(), Size::new(56, 24)),
+            BinaryColor::Off,
+        );
+        let _ = self.frame.fill_solid(
+            &Rectangle::new(Point::new(0, 24), Size::new(PANEL_HEIGHT as u32, 56)),
+            BinaryColor::Off,
+        );
+
+        let layer = match self.context.layer {
+            0 => "BASE",
+            1 => "LOWER",
+            2 => "RAISE",
+            3 => "BT",
+            _ => "LAYER",
+        };
+        let mut wpm = String::<5>::new();
+        let _ = write!(wpm, "{}", self.context.wpm);
+        let centered = TextStyleBuilder::new()
+            .alignment(Alignment::Center)
+            .baseline(Baseline::Top)
+            .build();
+        let _ = Text::with_text_style(
+            layer,
+            Point::new(28, 3),
+            MonoTextStyle::new(&FONT_9X18_BOLD, BinaryColor::On),
+            centered,
+        )
+        .draw(&mut self.frame);
+        let _ = Text::with_text_style(
+            "WPM",
+            Point::new(34, 35),
+            MonoTextStyle::new(&FONT_7X13_BOLD, BinaryColor::On),
+            centered,
+        )
+        .draw(&mut self.frame);
+        let _ = Text::with_text_style(
+            &wpm,
+            Point::new(34, 49),
+            MonoTextStyle::new(&FONT_10X20, BinaryColor::On),
+            centered,
+        )
+        .draw(&mut self.frame);
+    }
+
     async fn on_layer_change_event(&mut self, event: LayerChangeEvent) {
-        self.context.layer = event.0;
-        self.dirty = true;
+        if self.context.layer != event.0 {
+            self.context.layer = event.0;
+            self.dirty = true;
+        }
     }
 
     async fn on_wpm_update_event(&mut self, event: WpmUpdateEvent) {
@@ -191,8 +255,8 @@ impl DrawTarget for Frame {
                 continue;
             }
             // Convert portrait coordinates to the panel's native landscape scan order.
-            let row = PANEL_HEIGHT - 1 - point.x as usize;
-            let column = point.y as usize;
+            let row = point.x as usize;
+            let column = PANEL_WIDTH - 1 - point.y as usize;
             let offset = 2 + row * LINE_BYTES + column / 8;
             let bit = 1 << (column % 8);
             match color {
