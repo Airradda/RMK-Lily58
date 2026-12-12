@@ -48,19 +48,24 @@ pub struct NiceView {
 }
 
 impl NiceView {
-    pub fn new(
+    pub async fn new(
         spi: Peri<'static, TWISPI0>,
         sck: Peri<'static, P0_20>,
         mosi: Peri<'static, P0_17>,
         cs: Peri<'static, P0_06>,
         power: Peri<'static, P0_13>,
     ) -> Self {
+        let cs = Output::new(cs, Level::Low, OutputDrive::Standard);
+        // The nice!nano v2 enables the external VCC rail when P0.13 is high.
+        let power = Output::new(power, Level::High, OutputDrive::Standard);
+        Timer::after_millis(50).await;
+
         let mut config = spim::Config::default();
         config.frequency = spim::Frequency::M1;
         config.bit_order = spim::BitOrder::LsbFirst;
         Self {
-            cs: Output::new(cs, Level::Low, OutputDrive::Standard),
-            _power: Output::new(power, Level::Low, OutputDrive::Standard),
+            cs,
+            _power: power,
             spi: Spim::new_txonly(spi, DisplayIrqs, sck, mosi, config),
             frame: Frame::new(),
             renderer: OledRenderer::default(),

@@ -14,6 +14,8 @@ On BT, the number-row keys 1 through 5 select profiles 0 through 4. The two inne
 
 Both halves use RMK's status renderer on a portrait 160×68 nice!view memory LCD. The [display driver](src/nice_view.rs) uses the standard adapter wiring with chip select on `P0_06`, MOSI on `P0_17`, and clock on `P0_20`. It keeps the panel's VCOM signal alternating during sleep and renders from keyboard status events. [nice!view pinout](https://nicekeyboards.com/docs/nice-view/pinout-schematic/) · [ZMK adapter wiring](https://github.com/zmkfirmware/zmk/tree/main/app/boards/shields/nice_view_adapter)
 
+On the nice!nano v2, the driver brings `P0_13` high to enable external VCC and waits 50 ms before using SPI. [ZMK nice!nano v2 board definition](https://github.com/zmkfirmware/zmk/blob/v0.2/app/boards/arm/nice_nano/nice_nano_v2.dts)
+
 ## Build and package
 
 ### With Nix
