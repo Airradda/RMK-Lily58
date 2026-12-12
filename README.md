@@ -18,6 +18,8 @@ On the nice!nano v2, the driver brings `P0_13` high to enable external VCC and w
 
 Open the [display lab](tools/display-lab.html) in a browser to try layouts on both 68 × 160 panels. Use **Keyboard state** to try different layers and status values. In **Layout editor**, drag an element on the panel or set its coordinates, visibility, and font. Use **Save or load a layout** to keep the JSON for your draft. To put a design on the keyboard, apply it to the [firmware renderer](src/nice_view.rs) and rebuild both UF2s.
 
+Choose **Custom bitmap** in the layout editor to draw pixels or import a PNG, JPEG, WebP, or GIF. The lab fits larger images to the panel and converts them to one bit per pixel. **Firmware bitmap** shows the packed bytes and a Rust drawing snippet for the selected half. The layout JSON also saves those pixels.
+
 ## Build and package
 
 ### With Nix

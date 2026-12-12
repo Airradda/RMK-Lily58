@@ -33,11 +33,13 @@
     display: grid; place-items: center; padding: 7px; max-width: 100%;
     background: #252622; border: 1px solid #72746b; border-radius: 6px;
   }
-  .lab-housing canvas {
-    display: block; width: 136px; max-width: 100%; height: auto;
-    aspect-ratio: 68 / 160; image-rendering: pixelated; touch-action: none;
-    background: #d9ddc6;
+  .lab-housing canvas, .lab-bitmap-board canvas {
+    display: block; image-rendering: pixelated; touch-action: none; background: #d9ddc6;
   }
+  .lab-bitmap-editor { display: grid; gap: 10px; min-width: 0; }
+  .lab-bitmap-board { display: grid; justify-items: start; min-width: 0; }
+  .lab-bitmap-board canvas { outline: 1px solid var(--rule); }
+  .lab-bitmap-board canvas:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .lab-panel[data-selected] .lab-housing { outline: 2px solid var(--accent, #608637); outline-offset: 3px; }
   .lab-inspector { display: grid; gap: 12px; min-width: 0; }
   .lab-inspector form, .lab-pane { display: grid; gap: 12px; margin: 0; }
@@ -63,7 +65,6 @@
   @media (max-width: 590px) {
     #display-lab { margin: 12px auto; }
     .lab-workspace { grid-template-columns: minmax(0, 1fr); gap: 15px; }
-    .lab-housing canvas { width: 102px; }
     .lab-preview { padding: 14px; }
   }
 </style>
@@ -134,6 +135,28 @@
           <label><input type="checkbox" name="rotated"> Rotate 180°</label>
         </div>
         <p id="lab-hint" class="lab-muted"></p>
+        <div class="lab-bitmap-editor" id="lab-bitmap" hidden>
+          <div class="lab-fields">
+            <label class="lab-field"><span>Width (px)</span><input type="number" name="bitmapWidth" min="1" max="68" required></label>
+            <label class="lab-field"><span>Height (px)</span><input type="number" name="bitmapHeight" min="1" max="160" required></label>
+          </div>
+          <div class="lab-buttons" role="group" aria-label="Bitmap tools">
+            <button type="button" data-brush="ink" aria-pressed="true">Draw</button>
+            <button type="button" data-brush="erase" aria-pressed="false">Erase</button>
+            <button type="button" id="lab-clear-bitmap">Clear</button>
+          </div>
+          <div class="lab-bitmap-board">
+            <canvas tabindex="0" role="img" aria-label="Bitmap drawing area" aria-describedby="lab-drawing-help"></canvas>
+          </div>
+          <p id="lab-drawing-help" class="lab-muted">Drag to paint. With the canvas focused, use the arrow keys and Space.</p>
+          <label class="lab-field"><span>Import image</span><input name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+          <output id="lab-bitmap-message" class="lab-muted" aria-live="polite"></output>
+          <details id="lab-firmware-bitmap">
+            <summary>Firmware bitmap</summary>
+            <label for="lab-rust" class="lab-muted">Rust snippet for the display renderer</label>
+            <textarea id="lab-rust" readonly rows="5" spellcheck="false"></textarea>
+          </details>
+        </div>
         <div class="lab-buttons">
           <button type="button" id="lab-copy">Copy layout to right</button>
           <button type="button" id="lab-reset">Restore firmware layout</button>
@@ -164,6 +187,11 @@
   const editor = layoutForm.elements;
   const jsonField = root.querySelector("#lab-json");
   const message = root.querySelector("#lab-message");
+  const bitmapEditor = root.querySelector("#lab-bitmap");
+  const bitmapCanvas = bitmapEditor.querySelector("canvas");
+  const bitmapMessage = root.querySelector("#lab-bitmap-message");
+  const firmwareBitmap = root.querySelector("#lab-firmware-bitmap");
+  const rustField = root.querySelector("#lab-rust");
   const width = 68;
   const height = 160;
   const sides = ["left", "right"];
@@ -188,7 +216,10 @@
     locks: { name: "Lock indicators", x: 2, y: 150, w: 4, h: 10 },
     battery: { name: "Battery", x: 39, y: 151, w: 29, h: 9 },
     custom: { name: "Custom text", x: 34, y: 125, font: "7x13", text: "LILY58" },
+    bitmap: { name: "Custom bitmap", x: 26, y: 123 },
   };
+  const rowBytes = width => Math.ceil(width / 8);
+  const blankBitmap = (width, height) => ({ width, height, bytes: Array(rowBytes(width) * height).fill(0) });
   const firmwareLayout = () => ({
     rotated: false,
     inverted: false,
@@ -196,15 +227,20 @@
       id, {
         x: element.x,
         y: element.y,
-        visible: id !== "custom",
+        visible: id !== "custom" && id !== "bitmap",
         ...(element.font ? { font: element.font } : {}),
         ...(id === "custom" ? { text: element.text } : {}),
+        ...(id === "bitmap" ? { bitmap: blankBitmap(16, 16) } : {}),
       },
     ])),
   });
   let layouts = { left: firmwareLayout(), right: firmwareLayout() };
   let mode = "state";
   let drag = null;
+  let brush = "ink";
+  let stroke = null;
+  let cursor = { x: 0, y: 0 };
+  const pendingImages = new WeakMap();
   const panels = Object.fromEntries(sides.map(side => {
     const figure = root.querySelector('[data-side="' + side + '"]');
     const canvas = figure.querySelector("canvas");
@@ -215,6 +251,90 @@
   const clamp = (number, max) => Math.min(max, Math.max(0, Math.round(number)));
   const currentLayout = () => layouts[editor.side.value];
   const currentItem = () => currentLayout().items[editor.element.value];
+
+  function sizeCanvas(canvas, maxWidth, maxHeight) {
+    if (!maxWidth) return;
+    const dpr = window.devicePixelRatio || 1;
+    const scale = Math.max(1, Math.floor(dpr * Math.min(maxWidth / canvas.width, maxHeight / canvas.height))) / dpr;
+    canvas.style.width = `${canvas.width * scale}px`;
+    canvas.style.height = `${canvas.height * scale}px`;
+  }
+
+  function fitCanvases() {
+    for (const { figure, canvas } of Object.values(panels)) {
+      const housing = getComputedStyle(canvas.parentElement);
+      const inset = parseFloat(housing.paddingLeft) + parseFloat(housing.paddingRight)
+        + parseFloat(housing.borderLeftWidth) + parseFloat(housing.borderRightWidth);
+      sizeCanvas(canvas, Math.min(136, figure.clientWidth - inset), 320);
+    }
+    sizeCanvas(bitmapCanvas, bitmapCanvas.parentElement.clientWidth, 220);
+  }
+
+  const resizeObserver = new ResizeObserver(fitCanvases);
+  for (const { figure } of Object.values(panels)) resizeObserver.observe(figure);
+  resizeObserver.observe(bitmapCanvas.parentElement);
+  window.addEventListener("resize", fitCanvases);
+  function watchPixelRatio() {
+    const resolution = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    resolution.addEventListener("change", () => {
+      fitCanvases();
+      watchPixelRatio();
+    }, { once: true });
+  }
+  watchPixelRatio();
+
+  function bitmapPixel(bitmap, x, y) {
+    return bitmap.bytes[y * rowBytes(bitmap.width) + (x >> 3)] & (0x80 >> (x & 7));
+  }
+
+  function setBitmapPixel(bitmap, x, y, on) {
+    const index = y * rowBytes(bitmap.width) + (x >> 3);
+    const mask = 0x80 >> (x & 7);
+    if (on) bitmap.bytes[index] |= mask;
+    else bitmap.bytes[index] &= ~mask;
+  }
+
+  function drawBitmap(ctx, bitmap, x, y, ink, background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(x, y, bitmap.width, bitmap.height);
+    ctx.fillStyle = ink;
+    for (let row = 0; row < bitmap.height; row++) {
+      for (let col = 0; col < bitmap.width; col++) {
+        if (bitmapPixel(bitmap, col, row)) ctx.fillRect(x + col, y + row, 1, 1);
+      }
+    }
+  }
+
+  function drawBitmapEditor(item) {
+    const bitmap = item.bitmap;
+    if (bitmapCanvas.width !== bitmap.width || bitmapCanvas.height !== bitmap.height) {
+      bitmapCanvas.width = bitmap.width;
+      bitmapCanvas.height = bitmap.height;
+      fitCanvases();
+    }
+    const ctx = bitmapCanvas.getContext("2d");
+    drawBitmap(ctx, bitmap, 0, 0, "#24291f", "#d9ddc6");
+    if (document.activeElement === bitmapCanvas) {
+      ctx.fillStyle = bitmapPixel(bitmap, cursor.x, cursor.y) ? "#d9ddc6" : "#24291f";
+      ctx.fillRect(cursor.x + .25, cursor.y + .25, .5, .5);
+    }
+    if (firmwareBitmap.open) {
+      const lines = [];
+      for (let i = 0; i < bitmap.bytes.length; i += 12) {
+        lines.push("    " + bitmap.bytes.slice(i, i + 12)
+          .map(byte => "0x" + byte.toString(16).padStart(2, "0")).join(", ") + ",");
+      }
+      rustField.value = [
+        "use embedded_graphics::image::{Image, ImageRaw};",
+        "",
+        "const BITMAP: &[u8] = &[",
+        ...lines,
+        "];",
+        "let bitmap = ImageRaw::<BinaryColor>::new(BITMAP, " + bitmap.width + ");",
+        "let _ = Image::new(&bitmap, Point::new(" + item.x + ", " + item.y + ")).draw(&mut self.frame);",
+      ].join("\n");
+    }
+  }
 
   function textFor(id, item) {
     switch (id) {
@@ -295,6 +415,7 @@
   }
 
   function bounds(id, item) {
+    if (item.bitmap) return { x: item.x, y: item.y, w: item.bitmap.width, h: item.bitmap.height };
     if (!item.font) return { x: item.x, y: item.y, w: elements[id].w, h: elements[id].h };
     const [w, h] = fonts[item.font];
     const textWidth = Math.max(1, textFor(id, item).length * w);
@@ -316,17 +437,19 @@
       ctx.save();
       if (layout.rotated) {
         ctx.translate(width, height);
-        ctx.rotate(Math.PI);
+        ctx.scale(-1, -1);
       }
       ctx.fillStyle = ink;
       for (const [id, item] of Object.entries(layout.items)) {
         if (!item.visible) continue;
         const box = bounds(id, item);
         if (item.font) bitmapText(ctx, textFor(id, item), item.font, box.x, box.y);
+        else if (item.bitmap) drawBitmap(ctx, item.bitmap, box.x, box.y, ink, background);
         else statusIcon(ctx, id, side, box.x, box.y, background);
       }
       ctx.restore();
     }
+    if (mode === "layout" && currentItem().bitmap) drawBitmapEditor(currentItem());
   }
 
   function syncEditor() {
@@ -340,6 +463,15 @@
     editor.rotated.checked = layout.rotated;
     root.querySelector("[data-font]").hidden = !item.font;
     root.querySelector("[data-custom]").hidden = id !== "custom";
+    bitmapEditor.hidden = !item.bitmap;
+    if (item.bitmap) {
+      editor.bitmapWidth.value = item.bitmap.width;
+      editor.bitmapHeight.value = item.bitmap.height;
+      cursor = {
+        x: clamp(cursor.x, item.bitmap.width - 1),
+        y: clamp(cursor.y, item.bitmap.height - 1),
+      };
+    }
     if (item.font) editor.font.value = item.font;
     if (id === "custom") editor.text.value = item.text;
     root.querySelector("#lab-hint").textContent = item.font
@@ -383,13 +515,34 @@
     render();
   });
   layoutForm.addEventListener("change", event => {
-    if (event.target.name === "x" || event.target.name === "y") syncEditor();
+    const { name } = event.target;
+    if (name === "bitmapWidth" || name === "bitmapHeight") {
+      const item = currentItem();
+      const old = item.bitmap;
+      const newWidth = Math.max(1, clamp(Number(editor.bitmapWidth.value || old.width), width));
+      const newHeight = Math.max(1, clamp(Number(editor.bitmapHeight.value || old.height), height));
+      const resized = blankBitmap(newWidth, newHeight);
+      for (let y = 0; y < Math.min(old.height, newHeight); y++) {
+        for (let x = 0; x < Math.min(old.width, newWidth); x++) {
+          if (bitmapPixel(old, x, y)) setBitmapPixel(resized, x, y, true);
+        }
+      }
+      item.bitmap = resized;
+      syncEditor();
+      render();
+    } else if (name === "x" || name === "y") syncEditor();
   });
 
-  function screenPoint(canvas, side, event) {
+  function canvasPoint(canvas, event) {
     const box = canvas.getBoundingClientRect();
-    const x = (event.clientX - box.left) * width / box.width;
-    const y = (event.clientY - box.top) * height / box.height;
+    return {
+      x: (event.clientX - box.left) * canvas.width / box.width,
+      y: (event.clientY - box.top) * canvas.height / box.height,
+    };
+  }
+
+  function screenPoint(canvas, side, event) {
+    const { x, y } = canvasPoint(canvas, event);
     return layouts[side].rotated ? { x: width - x, y: height - y } : { x, y };
   }
 
@@ -419,6 +572,106 @@
     });
     canvas.addEventListener("lostpointercapture", () => { drag = null; });
   }
+
+  function paintTo(point, previous) {
+    const item = currentItem();
+    const bitmap = item.bitmap;
+    cursor = {
+      x: clamp(Math.floor(point.x), bitmap.width - 1),
+      y: clamp(Math.floor(point.y), bitmap.height - 1),
+    };
+    previous ??= cursor;
+    const dx = cursor.x - previous.x;
+    const dy = cursor.y - previous.y;
+    const steps = Math.max(1, Math.abs(dx), Math.abs(dy));
+    for (let i = 0; i <= steps; i++) {
+      setBitmapPixel(bitmap, Math.round(previous.x + dx * i / steps), Math.round(previous.y + dy * i / steps), brush === "ink");
+    }
+    item.visible = true;
+    editor.visible.checked = true;
+    render();
+  }
+
+  bitmapCanvas.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    bitmapCanvas.setPointerCapture(event.pointerId);
+    paintTo(canvasPoint(bitmapCanvas, event));
+    stroke = event.pointerId;
+  });
+  bitmapCanvas.addEventListener("pointermove", event => {
+    if (stroke === event.pointerId) paintTo(canvasPoint(bitmapCanvas, event), cursor);
+  });
+  bitmapCanvas.addEventListener("lostpointercapture", () => { stroke = null; });
+  bitmapCanvas.addEventListener("focus", render);
+  bitmapCanvas.addEventListener("blur", render);
+  bitmapCanvas.addEventListener("keydown", event => {
+    const moves = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+    const move = moves[event.key];
+    if (event.code === "Space") paintTo(cursor);
+    else if (move) {
+      const bitmap = currentItem().bitmap;
+      cursor.x = clamp(cursor.x + move[0], bitmap.width - 1);
+      cursor.y = clamp(cursor.y + move[1], bitmap.height - 1);
+      render();
+    } else return;
+    event.preventDefault();
+  });
+
+  for (const button of bitmapEditor.querySelectorAll("[data-brush]")) {
+    button.addEventListener("click", () => {
+      brush = button.dataset.brush;
+      for (const tool of bitmapEditor.querySelectorAll("[data-brush]")) {
+        tool.setAttribute("aria-pressed", String(tool.dataset.brush === brush));
+      }
+    });
+  }
+  root.querySelector("#lab-clear-bitmap").addEventListener("click", () => {
+    currentItem().bitmap.bytes.fill(0);
+    render();
+  });
+  firmwareBitmap.addEventListener("toggle", render);
+
+  editor.image.addEventListener("change", async () => {
+    const file = editor.image.files[0];
+    if (!file) return;
+    editor.image.value = "";
+    const target = currentItem();
+    pendingImages.set(target, file);
+    try {
+      if (file.size > 20 * 1024 * 1024) throw new Error("Choose an image under 20 MB.");
+      const image = await createImageBitmap(file);
+      const scale = Math.min(1, width / image.width, height / image.height);
+      const bitmap = blankBitmap(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
+      const source = document.createElement("canvas");
+      source.width = bitmap.width;
+      source.height = bitmap.height;
+      const ctx = source.getContext("2d");
+      ctx.drawImage(image, 0, 0, bitmap.width, bitmap.height);
+      image.close();
+      const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      for (let y = 0; y < bitmap.height; y++) {
+        for (let x = 0; x < bitmap.width; x++) {
+          const offset = (y * bitmap.width + x) * 4;
+          const light = .2126 * data[offset] + .7152 * data[offset + 1] + .0722 * data[offset + 2];
+          if ((255 - light) * data[offset + 3] / 255 >= 128) setBitmapPixel(bitmap, x, y, true);
+        }
+      }
+      if (pendingImages.get(target) !== file) return;
+      target.bitmap = bitmap;
+      target.x = clamp(target.x, width - bitmap.width);
+      target.y = clamp(target.y, height - bitmap.height);
+      target.visible = true;
+      if (currentItem() === target) {
+        syncEditor();
+        bitmapMessage.value = `Imported ${bitmap.width} × ${bitmap.height} pixels.`;
+      }
+      render();
+    } catch (error) {
+      if (pendingImages.get(target) === file && currentItem() === target) {
+        bitmapMessage.value = "Could not import the image. " + error.message;
+      }
+    }
+  });
 
   root.querySelector("#lab-copy").addEventListener("click", () => {
     const other = editor.side.value === "left" ? "right" : "left";
@@ -458,6 +711,16 @@
           if (typeof imported.visible === "boolean") item.visible = imported.visible;
           if (item.font && Object.hasOwn(fonts, imported.font)) item.font = imported.font;
           if (id === "custom" && typeof imported.text === "string") item.text = imported.text.slice(0, 24);
+          if (id === "bitmap" && imported.bitmap !== undefined) {
+            const bitmap = imported.bitmap;
+            if (!bitmap || !Number.isInteger(bitmap.width) || !Number.isInteger(bitmap.height)
+              || bitmap.width < 1 || bitmap.width > width || bitmap.height < 1 || bitmap.height > height
+              || !Array.isArray(bitmap.bytes) || bitmap.bytes.length !== rowBytes(bitmap.width) * bitmap.height
+              || !bitmap.bytes.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) {
+              throw new Error("Invalid bitmap on the " + side + " panel.");
+            }
+            item.bitmap = bitmap;
+          }
         }
         next[side] = panel;
       }
@@ -471,5 +734,6 @@
   });
 
   setMode("state");
+  fitCanvases();
 })();
 </script>
