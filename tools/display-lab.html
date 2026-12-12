@@ -7,31 +7,47 @@
   :root { color-scheme: light dark; }
   body { margin: 0; }
   #display-lab {
-    --ink: var(--foreground, CanvasText);
-    --muted-ink: var(--muted-foreground, GrayText);
-    --rule: var(--border, color-mix(in srgb, CanvasText 24%, Canvas));
-    --surface: var(--card, color-mix(in srgb, CanvasText 4%, Canvas));
+    --ink: light-dark(#1d2b24, #eaf0eb);
+    --muted-ink: light-dark(#536257, #a6b4aa);
+    --rule: light-dark(#cdd8cd, #39453d);
+    --surface: light-dark(#f8faf6, #202723);
+    --desk: light-dark(#ebf0e7, #181e1a);
+    --accent: light-dark(#24644b, #a1e1bc);
+    --selection: light-dark(#dcece1, #293f33);
     color: var(--ink);
     font: 14px/1.45 system-ui, sans-serif;
-    max-width: 930px;
-    margin: 20px auto;
+    max-width: 1360px;
+    margin: 16px auto;
   }
   #display-lab *, #display-lab *::before, #display-lab *::after { box-sizing: border-box; }
   #display-lab h1, #display-lab h2, #display-lab p, #display-lab figure { margin: 0; }
-  .lab-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 16px; }
-  #display-lab h1 { font-size: 24px; letter-spacing: -.04em; }
+  .lab-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
+  #display-lab h1 { font-size: 22px; letter-spacing: -.035em; }
   #display-lab h2 { font-size: 14px; font-weight: 650; }
   .lab-muted { color: var(--muted-ink); font-size: 12px; }
-  .lab-workspace { display: grid; grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr); gap: 22px; align-items: start; }
-  .lab-preview {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
-    padding: 20px 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface);
+  .lab-workspace {
+    display: grid; grid-template-columns: 168px minmax(0, 1fr) 260px;
+    grid-template-areas: "layers canvas inspector"; min-width: 0;
+    border: 1px solid var(--rule); border-radius: 9px; background: var(--surface);
   }
-  .lab-panel { display: grid; justify-items: center; align-content: start; gap: 10px; min-width: 0; }
-  .lab-panel figcaption { font-weight: 650; }
+  .lab-preview { grid-area: canvas; display: grid; grid-template-rows: auto 1fr auto; min-width: 0; }
+  .lab-canvas-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 12px; }
+  .lab-inline-field { display: inline-flex; align-items: center; gap: 6px; }
+  .lab-stage-viewport {
+    min-width: 0; overflow: auto; max-height: 740px;
+    border-block: 1px solid var(--rule);
+    background: radial-gradient(circle, var(--rule) 1px, transparent 1px) 0 0 / 16px 16px, var(--desk);
+  }
+  .lab-artboards {
+    display: flex; align-items: start; justify-content: center; gap: clamp(10px, 2.2vw, 30px);
+    min-width: 100%; width: max-content; min-height: 100%; padding: 22px clamp(10px, 1.8vw, 24px);
+  }
+  .lab-panel { display: grid; justify-items: center; gap: 8px; }
+  #display-lab .lab-panel button { padding-inline: 10px; }
+  .lab-canvas-help { padding: 8px 12px; }
   .lab-housing {
-    display: grid; place-items: center; padding: 7px; max-width: 100%;
-    background: #252622; border: 1px solid #72746b; border-radius: 6px;
+    display: grid; place-items: center; padding: 7px;
+    background: #252622; border: 1px solid #72746b; border-radius: 5px;
   }
   .lab-housing canvas, .lab-bitmap-board canvas {
     display: block; image-rendering: pixelated; touch-action: none; background: #d9ddc6;
@@ -40,14 +56,32 @@
   .lab-bitmap-board { display: grid; justify-items: start; min-width: 0; }
   .lab-bitmap-board canvas { outline: 1px solid var(--rule); }
   .lab-bitmap-board canvas:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .lab-panel[data-selected] .lab-housing { outline: 2px solid var(--accent, #608637); outline-offset: 3px; }
-  .lab-inspector { display: grid; gap: 12px; min-width: 0; }
+  .lab-panel[data-selected] .lab-housing { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .lab-screen { position: relative; overflow: clip; }
+  .lab-selection, .lab-screen::after { position: absolute; pointer-events: none; }
+  .lab-selection {
+    z-index: 1; outline: 1px solid #17563f; outline-offset: 1px;
+    box-shadow: 0 0 0 1px #f1ffbe;
+  }
+  .lab-screen[data-grid]::after {
+    content: ""; inset: 0;
+    background-image: linear-gradient(to right, #34483838 1px, transparent 1px), linear-gradient(to bottom, #34483838 1px, transparent 1px);
+    background-size: calc(100% / 68) calc(100% / 160);
+  }
+  .lab-layers { grid-area: layers; border-right: 1px solid var(--rule); padding: 12px; min-width: 0; }
+  .lab-layer-list { list-style: none; display: grid; gap: 3px; padding: 0; margin: 10px 0 0; }
+  .lab-layer-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px; }
+  #display-lab .lab-layer-list button { text-align: left; font-size: 13px; padding-inline: 6px; background: transparent; border-color: transparent; overflow-wrap: anywhere; }
+  #display-lab .lab-layer-list button[aria-pressed=true] { background: var(--selection); color: var(--ink); border-color: var(--accent); }
+  .lab-layer-list li[data-hidden] button { color: var(--muted-ink); }
+  .lab-inspector { grid-area: inspector; display: grid; align-content: start; gap: 12px; min-width: 0; padding: 12px; border-left: 1px solid var(--rule); }
   .lab-inspector form, .lab-pane { display: grid; gap: 12px; margin: 0; }
   #display-lab [hidden] { display: none !important; }
   .lab-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .lab-field { display: grid; gap: 4px; min-width: 0; }
   .lab-field > span { font-weight: 550; }
   .lab-field :is(input, select) { width: 100%; min-width: 0; }
+  .lab-field[data-font], .lab-field[data-custom] { grid-column: 1 / -1; }
   .lab-checks, .lab-buttons, .lab-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .lab-checks label { display: inline-flex; align-items: center; gap: 3px; min-height: 28px; }
   .lab-tabs { padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
@@ -56,44 +90,106 @@
     border: 1px solid var(--rule); background: var(--surface); border-radius: 5px;
     min-height: 32px; padding: 4px 8px;
   }
-  #display-lab button[aria-pressed=true] { color: Canvas; background: CanvasText; border-color: CanvasText; }
+  #display-lab button { cursor: pointer; }
+  #display-lab button:hover { border-color: var(--accent); }
+  #display-lab button[aria-pressed=true] { color: var(--ink); background: var(--selection); border-color: var(--accent); }
+  #display-lab :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #display-lab .lab-screen:focus-within { box-shadow: 0 0 0 2px var(--accent); }
   #display-lab button:disabled { opacity: .55; }
   #display-lab textarea { width: 100%; min-height: 90px; margin: 8px 0; font: 12px/1.5 ui-monospace, monospace; }
   #display-lab details { border-top: 1px solid var(--rule); padding-top: 10px; }
   #display-lab summary { font-weight: 550; }
   #display-lab output { display: block; min-height: 1.4em; overflow-wrap: anywhere; }
-  @media (max-width: 590px) {
-    #display-lab { margin: 12px auto; }
-    .lab-workspace { grid-template-columns: minmax(0, 1fr); gap: 15px; }
-    .lab-preview { padding: 14px; }
+  #display-lab output:empty { display: none; }
+  #display-lab .lab-file { position: relative; border: 0; padding: 0; margin-inline-start: auto; }
+  .lab-file summary { border: 1px solid var(--rule); border-radius: 5px; padding: 6px 9px; background: var(--surface); cursor: pointer; }
+  .lab-file-body {
+    position: absolute; z-index: 2; right: 0; top: calc(100% + 5px); width: min(355px, calc(100vw - 24px));
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 12px;
+    box-shadow: 0 5px 12px #0002;
+  }
+  @media (max-width: 930px) {
+    .lab-workspace { grid-template-columns: 162px minmax(0, 1fr); grid-template-areas: "layers canvas" "inspector inspector"; }
+    .lab-inspector { border-left: 0; border-top: 1px solid var(--rule); }
+  }
+  @media (max-width: 570px) {
+    #display-lab { margin: 10px auto; }
+    .lab-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "canvas" "layers" "inspector"; }
+    .lab-layers { border-right: 0; border-top: 1px solid var(--rule); }
+    .lab-layer-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; }
+  }
+  @media (pointer: coarse) {
+    #display-lab :is(button, input:not([type=checkbox]), select, summary) { min-height: 44px; }
+    .lab-layer-list label { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
   }
 </style>
 
 <main id="display-lab">
   <header class="lab-heading">
-    <h1>Lily58 display lab</h1>
-    <p class="lab-muted">68 × 160 pixels per half</p>
+    <div>
+      <h1>Lily58 display lab</h1>
+      <p class="lab-muted">68 × 160 pixels per half</p>
+    </div>
+    <details class="lab-file">
+      <summary>Layout file</summary>
+      <div class="lab-file-body">
+        <label for="lab-json">Layout JSON for both panels</label>
+        <textarea id="lab-json" rows="5" spellcheck="false"></textarea>
+        <div class="lab-buttons">
+          <button type="button" id="lab-export">Export to text</button>
+          <button type="button" id="lab-import">Load from text</button>
+        </div>
+        <output id="lab-message" class="lab-muted" aria-live="polite"></output>
+      </div>
+    </details>
   </header>
 
   <div class="lab-workspace">
-    <section class="lab-preview" aria-label="Display previews">
-      <figure class="lab-panel" data-side="left">
-        <figcaption>Left · central</figcaption>
-        <div class="lab-housing"><canvas width="68" height="160" role="img" aria-label="Left display"></canvas></div>
-      </figure>
-      <figure class="lab-panel" data-side="right">
-        <figcaption>Right · peripheral</figcaption>
-        <div class="lab-housing"><canvas width="68" height="160" role="img" aria-label="Right display"></canvas></div>
-      </figure>
+    <section class="lab-preview" aria-labelledby="lab-canvas-title">
+      <div class="lab-canvas-bar">
+        <h2 id="lab-canvas-title">Canvas</h2>
+        <div class="lab-buttons">
+          <label class="lab-inline-field">Zoom
+            <select id="lab-zoom">
+              <option value="fit">Fit</option><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option>
+            </select>
+          </label>
+          <label class="lab-inline-field"><input type="checkbox" id="lab-grid"> Pixel grid</label>
+        </div>
+      </div>
+      <div class="lab-stage-viewport">
+        <div class="lab-artboards">
+          <figure class="lab-panel" data-side="left">
+            <figcaption><button type="button" data-panel="left" aria-pressed="true">Left panel</button></figcaption>
+            <div class="lab-housing"><div class="lab-screen">
+              <canvas width="68" height="160" role="img" tabindex="0" aria-label="Left display" aria-describedby="lab-canvas-help"></canvas>
+              <div class="lab-selection" aria-hidden="true" hidden></div>
+            </div></div>
+          </figure>
+          <figure class="lab-panel" data-side="right">
+            <figcaption><button type="button" data-panel="right" aria-pressed="false">Right panel</button></figcaption>
+            <div class="lab-housing"><div class="lab-screen">
+              <canvas width="68" height="160" role="img" tabindex="0" aria-label="Right display" aria-describedby="lab-canvas-help"></canvas>
+              <div class="lab-selection" aria-hidden="true" hidden></div>
+            </div></div>
+          </figure>
+        </div>
+      </div>
+      <p class="lab-muted lab-canvas-help" id="lab-canvas-help">Drag an element to move it. Focus a display and use the arrow keys to nudge the selection.</p>
     </section>
 
-    <section class="lab-inspector" aria-label="Display controls">
+    <section class="lab-layers" aria-labelledby="lab-layers-title">
+      <h2 id="lab-layers-title">Left panel elements</h2>
+      <ul class="lab-layer-list" aria-labelledby="lab-layers-title"></ul>
+    </section>
+
+    <section class="lab-inspector" aria-label="Inspector">
       <div class="lab-tabs" role="group" aria-label="Controls">
-        <button type="button" data-tab="state" aria-pressed="true" aria-controls="lab-state">Keyboard state</button>
-        <button type="button" data-tab="layout" aria-pressed="false" aria-controls="lab-layout">Layout editor</button>
+        <button type="button" data-tab="layout" aria-pressed="true" aria-controls="lab-layout">Properties</button>
+        <button type="button" data-tab="state" aria-pressed="false" aria-controls="lab-state">Keyboard state</button>
       </div>
 
-      <form id="lab-state" class="lab-pane" aria-label="Simulated keyboard state">
+      <form id="lab-state" class="lab-pane" aria-label="Simulated keyboard state" hidden>
         <div class="lab-fields">
           <label class="lab-field"><span>Layer</span><select name="layer">
             <option>BASE</option><option>LOWER</option><option>RAISE</option><option>BT</option>
@@ -117,10 +213,9 @@
         </div>
       </form>
 
-      <form id="lab-layout" class="lab-pane" aria-label="Display layout" hidden>
+      <form id="lab-layout" class="lab-pane" aria-labelledby="lab-element-title">
+        <h2 id="lab-element-title">Layer name</h2>
         <div class="lab-fields">
-          <label class="lab-field"><span>Half</span><select name="side"><option value="left">Left</option><option value="right">Right</option></select></label>
-          <label class="lab-field"><span>Element</span><select name="element"></select></label>
           <label class="lab-field"><span>X (px)</span><input type="number" name="x" min="0" max="67" step="1"></label>
           <label class="lab-field"><span>Y (px)</span><input type="number" name="y" min="0" max="159" step="1"></label>
           <label class="lab-field" data-font><span>Bitmap font</span><select name="font">
@@ -128,11 +223,6 @@
             <option value="7x13">7 × 13 bold</option><option value="9x18">9 × 18 bold</option><option value="10x20">10 × 20</option>
           </select></label>
           <label class="lab-field" data-custom hidden><span>Text</span><input name="text" type="text" maxlength="24"></label>
-        </div>
-        <div class="lab-checks">
-          <label><input type="checkbox" name="visible"> Show element</label>
-          <label><input type="checkbox" name="inverted"> Invert panel</label>
-          <label><input type="checkbox" name="rotated"> Rotate 180°</label>
         </div>
         <p id="lab-hint" class="lab-muted"></p>
         <div class="lab-bitmap-editor" id="lab-bitmap" hidden>
@@ -157,22 +247,18 @@
             <textarea id="lab-rust" readonly rows="5" spellcheck="false"></textarea>
           </details>
         </div>
-        <div class="lab-buttons">
-          <button type="button" id="lab-copy">Copy layout to right</button>
-          <button type="button" id="lab-reset">Restore firmware layout</button>
-        </div>
+        <details>
+          <summary>Panel settings</summary>
+          <div class="lab-checks">
+            <label><input type="checkbox" name="inverted"> Invert panel</label>
+            <label><input type="checkbox" name="rotated"> Rotate 180°</label>
+          </div>
+          <div class="lab-buttons">
+            <button type="button" id="lab-copy">Copy layout to right</button>
+            <button type="button" id="lab-reset">Restore firmware layout</button>
+          </div>
+        </details>
       </form>
-
-      <details>
-        <summary>Save or load a layout</summary>
-        <label for="lab-json" class="lab-muted">Layout JSON for both panels</label>
-        <textarea id="lab-json" rows="4" spellcheck="false"></textarea>
-        <div class="lab-buttons">
-          <button type="button" id="lab-export">Export to text</button>
-          <button type="button" id="lab-import">Load from text</button>
-        </div>
-        <output id="lab-message" class="lab-muted" aria-live="polite"></output>
-      </details>
     </section>
   </div>
 </main>
@@ -192,6 +278,11 @@
   const bitmapMessage = root.querySelector("#lab-bitmap-message");
   const firmwareBitmap = root.querySelector("#lab-firmware-bitmap");
   const rustField = root.querySelector("#lab-rust");
+  const zoom = root.querySelector("#lab-zoom");
+  const pixelGrid = root.querySelector("#lab-grid");
+  const viewport = root.querySelector(".lab-stage-viewport");
+  const artboards = root.querySelector(".lab-artboards");
+  const layerList = root.querySelector(".lab-layer-list");
   const width = 68;
   const height = 160;
   const sides = ["left", "right"];
@@ -235,7 +326,8 @@
     ])),
   });
   let layouts = { left: firmwareLayout(), right: firmwareLayout() };
-  let mode = "state";
+  let mode = "layout";
+  const selection = { side: "left", id: "layer" };
   let drag = null;
   let brush = "ink";
   let stroke = null;
@@ -244,13 +336,39 @@
   const panels = Object.fromEntries(sides.map(side => {
     const figure = root.querySelector('[data-side="' + side + '"]');
     const canvas = figure.querySelector("canvas");
-    return [side, { figure, canvas, ctx: canvas.getContext("2d") }];
+    return [side, {
+      figure,
+      canvas,
+      screen: canvas.parentElement,
+      outline: figure.querySelector(".lab-selection"),
+      button: figure.querySelector("[data-panel]"),
+      ctx: canvas.getContext("2d"),
+    }];
   }));
-  for (const [id, element] of Object.entries(elements)) editor.element.add(new Option(element.name, id));
+
+  const layerRows = Object.fromEntries(Object.entries(elements).map(([id, element]) => {
+    const row = document.createElement("li");
+    const select = document.createElement("button");
+    select.type = "button";
+    select.textContent = element.name;
+    select.addEventListener("click", () => selectItem(selection.side, id));
+    const label = document.createElement("label");
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.setAttribute("aria-label", "Show " + element.name.toLowerCase());
+    toggle.addEventListener("change", () => {
+      currentLayout().items[id].visible = toggle.checked;
+      render();
+    });
+    label.append(toggle);
+    row.append(select, label);
+    layerList.append(row);
+    return [id, { row, select, toggle }];
+  }));
 
   const clamp = (number, max) => Math.min(max, Math.max(0, Math.round(number)));
-  const currentLayout = () => layouts[editor.side.value];
-  const currentItem = () => currentLayout().items[editor.element.value];
+  const currentLayout = () => layouts[selection.side];
+  const currentItem = () => currentLayout().items[selection.id];
 
   function sizeCanvas(canvas, maxWidth, maxHeight) {
     if (!maxWidth) return;
@@ -261,17 +379,17 @@
   }
 
   function fitCanvases() {
-    for (const { figure, canvas } of Object.values(panels)) {
-      const housing = getComputedStyle(canvas.parentElement);
-      const inset = parseFloat(housing.paddingLeft) + parseFloat(housing.paddingRight)
-        + parseFloat(housing.borderLeftWidth) + parseFloat(housing.borderRightWidth);
-      sizeCanvas(canvas, Math.min(136, figure.clientWidth - inset), 320);
-    }
+    const style = getComputedStyle(artboards);
+    const gap = parseFloat(style.columnGap);
+    const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const available = (viewport.clientWidth - padding - gap) / 2 - 16;
+    const targetWidth = zoom.value === "fit" ? Math.min(3 * width, available) : Number(zoom.value) * width;
+    for (const { canvas } of Object.values(panels)) sizeCanvas(canvas, targetWidth, 4 * height);
     sizeCanvas(bitmapCanvas, bitmapCanvas.parentElement.clientWidth, 220);
   }
 
   const resizeObserver = new ResizeObserver(fitCanvases);
-  for (const { figure } of Object.values(panels)) resizeObserver.observe(figure);
+  resizeObserver.observe(viewport);
   resizeObserver.observe(bitmapCanvas.parentElement);
   window.addEventListener("resize", fitCanvases);
   function watchPixelRatio() {
@@ -282,6 +400,14 @@
     }, { once: true });
   }
   watchPixelRatio();
+  zoom.addEventListener("change", () => {
+    fitCanvases();
+    const panel = panels[selection.side].figure.getBoundingClientRect();
+    const view = viewport.getBoundingClientRect();
+    if (panel.left < view.left) viewport.scrollLeft -= view.left - panel.left;
+    if (panel.right > view.right) viewport.scrollLeft += panel.right - view.right;
+  });
+  pixelGrid.addEventListener("change", render);
 
   function bitmapPixel(bitmap, x, y) {
     return bitmap.bytes[y * rowBytes(bitmap.width) + (x >> 3)] & (0x80 >> (x & 7));
@@ -423,13 +549,33 @@
   }
 
   function render() {
+    for (const [id, { row, select, toggle }] of Object.entries(layerRows)) {
+      const visible = currentLayout().items[id].visible;
+      row.toggleAttribute("data-hidden", !visible);
+      select.setAttribute("aria-pressed", String(selection.id === id));
+      toggle.checked = visible;
+    }
     for (const side of sides) {
-      const { figure, canvas, ctx } = panels[side];
+      const { figure, canvas, screen, outline, button, ctx } = panels[side];
       const layout = layouts[side];
       const background = layout.inverted ? "#24291f" : "#d9ddc6";
       const ink = layout.inverted ? "#d9ddc6" : "#24291f";
       const asleep = state.asleep.checked;
-      figure.toggleAttribute("data-selected", mode === "layout" && editor.side.value === side);
+      const selected = selection.side === side;
+      figure.toggleAttribute("data-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      screen.toggleAttribute("data-grid", pixelGrid.checked);
+      const item = layout.items[selection.id];
+      outline.hidden = !selected || mode !== "layout" || asleep || !item.visible;
+      if (!outline.hidden) {
+        const box = bounds(selection.id, item);
+        const x = layout.rotated ? width - box.x - box.w : box.x;
+        const y = layout.rotated ? height - box.y - box.h : box.y;
+        outline.style.left = `${x / width * 100}%`;
+        outline.style.top = `${y / height * 100}%`;
+        outline.style.width = `${box.w / width * 100}%`;
+        outline.style.height = `${box.h / height * 100}%`;
+      }
       canvas.setAttribute("aria-label", side + " display, " + (asleep ? "asleep" : state.layer.value + ", " + state.wpm.value + " words per minute"));
       ctx.fillStyle = background;
       ctx.fillRect(0, 0, width, height);
@@ -453,12 +599,13 @@
   }
 
   function syncEditor() {
-    const id = editor.element.value;
+    const { id, side } = selection;
     const layout = currentLayout();
     const item = layout.items[id];
+    root.querySelector("#lab-layers-title").textContent = (side === "left" ? "Left" : "Right") + " panel elements";
+    root.querySelector("#lab-element-title").textContent = elements[id].name;
     editor.x.value = item.x;
     editor.y.value = item.y;
-    editor.visible.checked = item.visible;
     editor.inverted.checked = layout.inverted;
     editor.rotated.checked = layout.rotated;
     root.querySelector("[data-font]").hidden = !item.font;
@@ -474,10 +621,8 @@
     }
     if (item.font) editor.font.value = item.font;
     if (id === "custom") editor.text.value = item.text;
-    root.querySelector("#lab-hint").textContent = item.font
-      ? "Text is centered on X. Drag it on the display or enter a position."
-      : "X and Y mark the upper-left corner. Drag the element or enter a position.";
-    root.querySelector("#lab-copy").textContent = "Copy layout to " + (editor.side.value === "left" ? "right" : "left");
+    root.querySelector("#lab-hint").textContent = item.font ? "X is the text center." : "X and Y mark the top-left corner.";
+    root.querySelector("#lab-copy").textContent = "Copy layout to " + (side === "left" ? "right" : "left");
   }
 
   function setMode(next) {
@@ -492,8 +637,8 @@
   }
 
   function selectItem(side, id) {
-    editor.side.value = side;
-    editor.element.value = id;
+    selection.side = side;
+    selection.id = id;
     setMode("layout");
   }
 
@@ -506,11 +651,9 @@
   layoutForm.addEventListener("input", event => {
     const { name, value, checked } = event.target;
     const item = currentItem();
-    if (name === "side" || name === "element") syncEditor();
-    else if (name === "x" || name === "y") {
+    if (name === "x" || name === "y") {
       if (value !== "") item[name] = clamp(Number(value), name === "x" ? width - 1 : height - 1);
-    } else if (name === "visible") item.visible = checked;
-    else if (name === "inverted" || name === "rotated") currentLayout()[name] = checked;
+    } else if (name === "inverted" || name === "rotated") currentLayout()[name] = checked;
     else if (name === "font" || name === "text") item[name] = value;
     render();
   });
@@ -546,8 +689,11 @@
     return layouts[side].rotated ? { x: width - x, y: height - y } : { x, y };
   }
 
+  const arrowSteps = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
   for (const side of sides) {
-    const { canvas } = panels[side];
+    const { canvas, button } = panels[side];
+    button.addEventListener("click", () => selectItem(side, selection.id));
     canvas.addEventListener("pointerdown", event => {
       if (event.button !== 0 || state.asleep.checked) return;
       const point = screenPoint(canvas, side, event);
@@ -556,7 +702,10 @@
         return item.visible && point.x >= box.x && point.x < box.x + box.w
           && point.y >= box.y && point.y < box.y + box.h;
       });
-      if (!hit) return;
+      if (!hit) {
+        if (selection.side !== side) selectItem(side, selection.id);
+        return;
+      }
       const [id, item] = hit;
       drag = { side, id: event.pointerId, item, dx: point.x - item.x, dy: point.y - item.y };
       selectItem(side, id);
@@ -571,6 +720,17 @@
       render();
     });
     canvas.addEventListener("lostpointercapture", () => { drag = null; });
+    canvas.addEventListener("keydown", event => {
+      const step = arrowSteps[event.key];
+      const layout = layouts[side];
+      const item = layout.items[selection.id];
+      if (!step || state.asleep.checked || !item.visible) return;
+      event.preventDefault();
+      const direction = layout.rotated ? -1 : 1;
+      item.x = clamp(item.x + direction * step[0], width - 1);
+      item.y = clamp(item.y + direction * step[1], height - 1);
+      selectItem(side, selection.id);
+    });
   }
 
   function paintTo(point, previous) {
@@ -588,7 +748,6 @@
       setBitmapPixel(bitmap, Math.round(previous.x + dx * i / steps), Math.round(previous.y + dy * i / steps), brush === "ink");
     }
     item.visible = true;
-    editor.visible.checked = true;
     render();
   }
 
@@ -605,8 +764,7 @@
   bitmapCanvas.addEventListener("focus", render);
   bitmapCanvas.addEventListener("blur", render);
   bitmapCanvas.addEventListener("keydown", event => {
-    const moves = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-    const move = moves[event.key];
+    const move = arrowSteps[event.key];
     if (event.code === "Space") paintTo(cursor);
     else if (move) {
       const bitmap = currentItem().bitmap;
@@ -674,12 +832,12 @@
   });
 
   root.querySelector("#lab-copy").addEventListener("click", () => {
-    const other = editor.side.value === "left" ? "right" : "left";
+    const other = selection.side === "left" ? "right" : "left";
     layouts[other] = structuredClone(currentLayout());
     render();
   });
   root.querySelector("#lab-reset").addEventListener("click", () => {
-    layouts[editor.side.value] = firmwareLayout();
+    layouts[selection.side] = firmwareLayout();
     syncEditor();
     render();
   });
@@ -733,7 +891,7 @@
     }
   });
 
-  setMode("state");
+  setMode("layout");
   fitCanvases();
 })();
 </script>
