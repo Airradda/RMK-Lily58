@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lily58 display lab</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; }
+  #display-lab {
+    --ink: var(--foreground, CanvasText);
+    --muted-ink: var(--muted-foreground, GrayText);
+    --rule: var(--border, color-mix(in srgb, CanvasText 24%, Canvas));
+    --surface: var(--card, color-mix(in srgb, CanvasText 4%, Canvas));
+    color: var(--ink);
+    font: 14px/1.45 system-ui, sans-serif;
+    max-width: 930px;
+    margin: 20px auto;
+  }
+  #display-lab *, #display-lab *::before, #display-lab *::after { box-sizing: border-box; }
+  #display-lab h1, #display-lab h2, #display-lab p, #display-lab figure { margin: 0; }
+  .lab-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 16px; }
+  #display-lab h1 { font-size: 24px; letter-spacing: -.04em; }
+  #display-lab h2 { font-size: 14px; font-weight: 650; }
+  .lab-muted { color: var(--muted-ink); font-size: 12px; }
+  .lab-workspace { display: grid; grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  .lab-preview {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+    padding: 20px 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface);
+  }
+  .lab-panel { display: grid; justify-items: center; align-content: start; gap: 10px; min-width: 0; }
+  .lab-panel figcaption { font-weight: 650; }
+  .lab-housing {
+    display: grid; place-items: center; padding: 7px; max-width: 100%;
+    background: #252622; border: 1px solid #72746b; border-radius: 6px;
+  }
+  .lab-housing canvas {
+    display: block; width: 136px; max-width: 100%; height: auto;
+    aspect-ratio: 68 / 160; image-rendering: pixelated; touch-action: none;
+    background: #d9ddc6;
+  }
+  .lab-panel[data-selected] .lab-housing { outline: 2px solid var(--accent, #608637); outline-offset: 3px; }
+  .lab-inspector { display: grid; gap: 12px; min-width: 0; }
+  .lab-inspector form, .lab-pane { display: grid; gap: 12px; margin: 0; }
+  #display-lab [hidden] { display: none !important; }
+  .lab-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .lab-field { display: grid; gap: 4px; min-width: 0; }
+  .lab-field > span { font-weight: 550; }
+  .lab-field :is(input, select) { width: 100%; min-width: 0; }
+  .lab-checks, .lab-buttons, .lab-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .lab-checks label { display: inline-flex; align-items: center; gap: 3px; min-height: 28px; }
+  .lab-tabs { padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+  #display-lab :is(button, input, select, textarea) { font: inherit; color: inherit; }
+  #display-lab :is(button, input:not([type=checkbox]), select, textarea) {
+    border: 1px solid var(--rule); background: var(--surface); border-radius: 5px;
+    min-height: 32px; padding: 4px 8px;
+  }
+  #display-lab button[aria-pressed=true] { color: Canvas; background: CanvasText; border-color: CanvasText; }
+  #display-lab button:disabled { opacity: .55; }
+  #display-lab textarea { width: 100%; min-height: 90px; margin: 8px 0; font: 12px/1.5 ui-monospace, monospace; }
+  #display-lab details { border-top: 1px solid var(--rule); padding-top: 10px; }
+  #display-lab summary { font-weight: 550; }
+  #display-lab output { display: block; min-height: 1.4em; overflow-wrap: anywhere; }
+  @media (max-width: 590px) {
+    #display-lab { margin: 12px auto; }
+    .lab-workspace { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+    .lab-housing canvas { width: 102px; }
+    .lab-preview { padding: 14px; }
+  }
+</style>
+
+<main id="display-lab">
+  <header class="lab-heading">
+    <h1>Lily58 display lab</h1>
+    <p class="lab-muted">68 × 160 pixels per half</p>
+  </header>
+
+  <div class="lab-workspace">
+    <section class="lab-preview" aria-label="Display previews">
+      <figure class="lab-panel" data-side="left">
+        <figcaption>Left · central</figcaption>
+        <div class="lab-housing"><canvas width="68" height="160" role="img" aria-label="Left display"></canvas></div>
+      </figure>
+      <figure class="lab-panel" data-side="right">
+        <figcaption>Right · peripheral</figcaption>
+        <div class="lab-housing"><canvas width="68" height="160" role="img" aria-label="Right display"></canvas></div>
+      </figure>
+    </section>
+
+    <section class="lab-inspector" aria-label="Display controls">
+      <div class="lab-tabs" role="group" aria-label="Controls">
+        <button type="button" data-tab="state" aria-pressed="true" aria-controls="lab-state">Keyboard state</button>
+        <button type="button" data-tab="layout" aria-pressed="false" aria-controls="lab-layout">Layout editor</button>
+      </div>
+
+      <form id="lab-state" class="lab-pane" aria-label="Simulated keyboard state">
+        <div class="lab-fields">
+          <label class="lab-field"><span>Layer</span><select name="layer">
+            <option>BASE</option><option>LOWER</option><option>RAISE</option><option>BT</option>
+          </select></label>
+          <label class="lab-field"><span>Words per minute</span><input name="wpm" type="number" min="0" max="65535" value="72"></label>
+          <label class="lab-field"><span>Left battery (%)</span><input name="leftBattery" type="number" min="0" max="100" value="82"></label>
+          <label class="lab-field"><span>Right battery (%)</span><input name="rightBattery" type="number" min="0" max="100" value="75"></label>
+        </div>
+        <div class="lab-checks" role="group" aria-label="Connection and sleep">
+          <label><input type="checkbox" name="hostConnected" checked> Host BLE</label>
+          <label><input type="checkbox" name="splitConnected" checked> Split link</label>
+          <label><input type="checkbox" name="asleep"> Asleep</label>
+        </div>
+        <div class="lab-checks" role="group" aria-label="Modifiers and locks">
+          <label><input type="checkbox" name="shift"> Shift</label>
+          <label><input type="checkbox" name="ctrl"> Ctrl</label>
+          <label><input type="checkbox" name="alt"> Alt</label>
+          <label><input type="checkbox" name="gui"> GUI</label>
+          <label><input type="checkbox" name="caps"> Caps</label>
+          <label><input type="checkbox" name="num"> Num</label>
+        </div>
+      </form>
+
+      <form id="lab-layout" class="lab-pane" aria-label="Display layout" hidden>
+        <div class="lab-fields">
+          <label class="lab-field"><span>Half</span><select name="side"><option value="left">Left</option><option value="right">Right</option></select></label>
+          <label class="lab-field"><span>Element</span><select name="element"></select></label>
+          <label class="lab-field"><span>X (px)</span><input type="number" name="x" min="0" max="67" step="1"></label>
+          <label class="lab-field"><span>Y (px)</span><input type="number" name="y" min="0" max="159" step="1"></label>
+          <label class="lab-field" data-font><span>Bitmap font</span><select name="font">
+            <option value="5x8">5 × 8</option><option value="6x9">6 × 9</option>
+            <option value="7x13">7 × 13 bold</option><option value="9x18">9 × 18 bold</option><option value="10x20">10 × 20</option>
+          </select></label>
+          <label class="lab-field" data-custom hidden><span>Text</span><input name="text" type="text" maxlength="24"></label>
+        </div>
+        <div class="lab-checks">
+          <label><input type="checkbox" name="visible"> Show element</label>
+          <label><input type="checkbox" name="inverted"> Invert panel</label>
+          <label><input type="checkbox" name="rotated"> Rotate 180°</label>
+        </div>
+        <p id="lab-hint" class="lab-muted"></p>
+        <div class="lab-buttons">
+          <button type="button" id="lab-copy">Copy layout to right</button>
+          <button type="button" id="lab-reset">Restore firmware layout</button>
+        </div>
+      </form>
+
+      <details>
+        <summary>Save or load a layout</summary>
+        <label for="lab-json" class="lab-muted">Layout JSON for both panels</label>
+        <textarea id="lab-json" rows="4" spellcheck="false"></textarea>
+        <div class="lab-buttons">
+          <button type="button" id="lab-export">Export to text</button>
+          <button type="button" id="lab-import">Load from text</button>
+        </div>
+        <output id="lab-message" class="lab-muted" aria-live="polite"></output>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const root = document.getElementById("display-lab");
+  const stateForm = root.querySelector("#lab-state");
+  const layoutForm = root.querySelector("#lab-layout");
+  const state = stateForm.elements;
+  const editor = layoutForm.elements;
+  const jsonField = root.querySelector("#lab-json");
+  const message = root.querySelector("#lab-message");
+  const width = 68;
+  const height = 160;
+  const sides = ["left", "right"];
+
+  // Public-domain X.Org bitmaps, in the ASCII atlas layout from embedded-graphics 0.8.1.
+  // Each row of the atlas contains 16 glyphs, stored most-significant bit first.
+  const fonts = {
+    "5x8": [5, 8, "AACiAQAAAAAAAAEUpyKEIgAAAAIBFfoqhEEkQAACARSnEQRBGEAABAEB8qqAQT3weAgAAKcKgEEYQwCQAQCiAUAiJEIB0AAAAAAAAAAEAIAAAAAAAAAAAAAAIRnieZ5jAAEBBFMkRkIClJhiAIpRBMpzhGSYZHhCURgvCkSTgAQARFEhIkpIkJhieIAjvMIxiGMYQQEEAAAAAAAAAIAAADAAAAAAAAAAAABLOM57zJOdKEpMnKUpQhKRCUh7Uqy5CXOQ8QmIe9KvpQlCFpEJSErSlKUpQhKRKUhK0kS4znoMk5EvSkwwAAAAAAAAAAAAAAAAAAAAAAAAAOM4x0pSlHzoOICUpSJKUpREiAlAlKSCSlJiiIQIAOa4QkpeYRCCCACFpSJJnpEggQgAgyTCMZKRPOE4AACAAAAAAAAAAB4AAAAAAAAAAAAAQCABAICBBQYAACAgAQFAgAECAAADuGcxDOMFImuMBKSJW5KRBcJWUgSkiWEOkQUiVlIDuGcxApOVJ1ZMAAAAAAwACAAAAAAAAAAAAABgYAAAAAQAAAAAghFEAAAEAAAAAEIiiuOobklRlL2CGAKUtMRJVWSIQiAE46AlSVVjkIIQAICgwjiKlLxiYASAgAAAAAMAAAAA"],
+    "6x9": [6, 9, "AAAAIQAAAAAAAAAAAIUUcqYIEIAAAAACAIUUqSkIIEiIAAACAIU+oEkIIEUIAAAEAIAUcIYAIE++A+AIAAA+KSmAIEUIMAMQAIAUqVkAIEiIEAMQAAAUcCaAEIAAEAAAAAAAIAAAAAAAIAAAAAAAAAAAAAAAAAAMMIMeEeMeMMAAAAASSYSEMQQCSSMMGAwCSICMUccCMSMMY+MMSIECkCSESOAAgACISIIC+CSISCMMY+MAMcecEcMIMMMEGAwIAAAAAAAAAAAEAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAcI8MceeMScOSQiSckUiSSQQSSIEUQ2aiqi8QSccQeIEYQqWis+iQSQQWSIEUQqSigiiSSQQSSIkSQiSici8MceQMScYSeiScAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcMcM+SSiiiecQcIASSSSISSiUiCQQEUASSSIISSqIUEQIEiAcacEISeqIIIQEEAAQWSSISM2UIQQCEAAQMSMIMMiiIecCcAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+AAAAAAAAAAAAAAAAIAQACAEAQIEQYAAAEAQACAKAQAAQIAAAAOcOOMIMcYMUI0cMASSQSWcSSIEYIqSSASSQSYISSIEUIqSSAOcOOOIOScESciSMAAAAAAACAAUAAAAAAAAAAAAMAAIAAAAAAAAAAAAAAAAEAQAMAAAAIAAAAAAIIIASAAAAIAAAAAAIIIKCcOUOcSSiSSeQIEUMSSaYISSqMSEIIIAISSQGKSMqMSIIIIAAcOQcEOMUSOeEIQAIQCAAAAAAASAAIAAAQCAAAAAAAMAAAAAA"],
+    "7x13": [7, 13, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABhsUMcnBgYwAAAAAAGAGGxR5W2GDBgAAAAAAYAYbPrXTYYMGEhgAAADABgA+sDNhhgMMGAAAAMAGABR4YcAGAz9+AAABgAYAPjTDUAYDP34B+AMAAAA+tLtwAwYMGDgAAwAGABR5q2ADBhIYOADGAAYAFDE50AGMAAAwAeYAAAAAAAAAAAAAAGAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMGHn4N+efnjwAADAMDxI4zBh2DMGzZgAAYAYZs1jMMPYMAbNmMGDAAxmzGAxht8wDM2Z48YfhgbMYOPM2b4MePjBjAADHMxhgGzBsxjMGAAGAAYYzGMAb8GzGMwYAcMfjABIYwZg2bMwzZjBwYAYGDH788DPHjB48eGAwDAYAAAAAAAAAAAAwwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB48+PPn788zfg2LBCzPI2bNmzYMGbMYDZsGbNmjZs2DNgwYMxgNswfu2a9mzYM2DBgzGA3jB+7Zq375gzfPm78YDcMGb9mvZs2DNgwZsxgN4wZt2aBmzYM2DBmzGA2zBm3Zo2bNmzYMGbMYzZsGbNmeZvjz5+wPs355i/ZszwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPjz48/Zs2aFm/PMDwwAzZs2YxmzZs2YMwwDHgDNmzYDGbNmSPAzBgMzAM2bNgMZkmZ48GMGAyEA+ZvjwxmSZjBgwwMDAADBm8BjGZ5+eGGDAYMAAMHbYGMZjH5IYwMBgwAAwbs2YxmMZsxjAwDDAADA8xPDDwxChGPzwM8AfgAYAAAAAAAAAAAAAAB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAMAMAAMAOAMBgNgcAAAAYAwAAwBsAwGA2AwAAAAADAADAGADAAAYDAAAAAPPjx88YOvjgNmMbPjwAGzZs2bxmzGA2wx+zZgD7NgzfmGbMYDeDH7NmAZs2DNgYPMxgN4MZs2YBmzZs2ZhgzGA2wxmzZgD748fPGDzN+DZv2bM8AAAAAAAAZgADMAAAAAAAAAAAAAA8AAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABww4ZPAAAAAYAAAAAAAMDAz9mAAAABgAAAAAAAwMDJmb4++PPmbNmzZvxgwYABs2bNmYZs2bNmDMDAwAczZsDBhmzZnmYYYMGABjNmwDGGZ5+eZmDAwMAAPj7BmbZnn7M+wMDAwAYwBsDw4+MJMwb8cMOABjAGAAAAAAAAZgAAAAAAMAYAAAAAAAA8AAAAAAA"],
+    "9x18": [9, 18, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwNgAAAAAAwDBgAAAAAAAAAAAwNhsGDmcAwGAwAAAAAAAAGAAwNhsfm82AwGAwAAAAAAAAMAAwNhs2282AwMAYGAwAAAAAMAAwAD+2DY2AAMAY2wwAAAAAYAAwABseAwcAAMAYfgwAAAAAwAAwABsPAwcwAMAYPH+AD+AAwAAAAD+Hhs3gAMAYfgwAAAABgAAAABsGz2zAAMAY2wwAAAADAAAwABs2z23gAGAwGAwHAAHDAAAwABsfmccwAGAwAAAHAAHGAAAAAAAGAAAAADBgAAADAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAwHD+Bj+Hj+HA4AAAAAAAA4NhwNgGDjAMAGNhsAAABgAYBsYzwYwMHjAYAMYzGAAADAAMDGY2wAwYNjAYAMNjGHA4GAAGAGYwwAw4Zj4fAYHBuHA4MD+DAMYwwBgMZgMZgYNg+AAAYAABgYYwwDAGfwGYwwYwGAAAMAADAwYwwGAGBgGYwwYwGAAAGD+GAwNgwMDMBjMNgwNgMHA4DAAMAAHH+fx4Bh4HAwHB4HA4BgAYAwAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPgQfg8fD+fw4Yz8DzGYDGYx8Yw4YxmZjAYBsYwwBjMYDuYzGzY4YzAYzAYDGYwwBjYYD+czG1Y4YzAYzAYDAYwwBjwYDWezG1ZsfjAYz4fDAfwwBjgYDGbzG1Z8YzAYzAYDOYwwBjwYDGZzG1ZsYzAYzAYDGYwwBjYYDGYzGzzGYzAYzAYDGYwwZjMYDGYzGYDGYxmZjAYBsYwwZjGYDGYzGPjGfg8fD+YA4Yz8PDGfzGYx8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB8AB4AAAfA4fh8fjGYzGY2GfxgwAYGAAZhsYzGGDGYzGY2GAxgYAYPAAYzGYzAGDGYzGNjMAxgYAYZgAYzGYzAGDGNjGHB4BhgMAYwwAZjGYx8GDGNjWCAwDBgGAYAAAfDGfgGGDGNjWCAwGBgGAYAAAYDGbAGGDGHDWHAwMBgDAYAAAYDeZgGGDGHD+NgwYBgBgYAAAYBsYzGGBsHDuYwwYBgBgYAAAYA+Yx8GA4CBEYwwfxgAwYAAAAADAAAAAAAAAAAAAB8AB4AH+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAwAHAAYAwBjAeAAAAAAAAYAAAwANgAYAwBjAGAAAAAAAAYAAAwANgAYAAADAGAAAAAAB8fh8Px8MB+fjwDjMGH8bg4AAGYzGYzGMDMYwwBjYGG2cxsAAGYzAYzGeDMYwwBjwGG2YzGAB+YzAYz+MDMYwwBjwGG2YzGADGYzAYzAMB4YwwBjYGG2YzGADGYzGYzGMDAYwwBjMGG2YxsAB+fh8Px8MB8Yz8BjGfmGYw4AAAAAAAAAADGAAANgAAAAAAAAAAAAAAAAADGAAANgAAAAAAAAAAAAAAAAAB8AAAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8GDgAAAAAAAAAAAAAAAAAAABgGAwcw4AAAAAAGAAAAAAAAABgGAw2xsAAAAAAGAAAAAAAAABgGAwzjGfA+bh8fjGY2GYzGfhgGAwAAGZhmOzGGDGY2GNjGBjAGAcAAMYzGMDAGDGNm2HBsDBgGAwAAYYzGMB8GDGNm2CBsGBgGAwAAwYzGMAGGDGHG2HBsMBgGAwAAwZhmMDGGzGHH+Ng4YBgGAwAAAfA+MB8Dh+CDMYw4fg8GDgAAwYAGAAAAAAAAAAAwAAAGAAAAAYAGAAAAAAAAAACwAAAAAAAAAYAGAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
+    "10x20": [10, 20, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDMAAMAAHAMAMMAAAAAAAAAAAAAwMwNj8OY2AwBgYAAAAAAAAABgADAzA2bZtjYDAMAwAAAAAAAAAGAAMBIDZsG8NgMAwDAzAwAAAAAAwAAwAA/2wOw8AgGAGDMDAAAAAADAADAABsbAGBgAAYAYHgMAAAAAAYAAMAAGw/AYOAABgBh/n+AB/gABgAAwAAbA2DBsAAGAGB4DAAAAAAMAADAAH+DYMGbAAYAYMwMAAAAAAwAAMAANgNhuY4AAwDAzAwAAAAAGAAAAAA2G2HtjAADAMAAAAAAADgYAADAADYPw23eAAGBgAAAA4AAODAAAMAAAAMDOPMAAMMAAAADgAA4MAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwDAeB4AR/h4f4eB4AAAAEAAgB4HgcDMMwDGAMwBjMMwAAAAwADAMwzDwYZhgcYBhAGYZhgAAAGAAGBhjMbBhmGDxgGAAxhmGAAAAwAAMGGYYMAGAYbGAYADGGYYAAAGB/gYYZhgwAYDDMbhuAYMxhg4DgwAAAwDGGDADA4YxzHMBgeDODgOGAAABgYYYMA4AxjAGYYMDMHYAAAMAAAMDBhgwGABn+AZhgwYYBgAAAYAABgMDMDAwGGAwBmGGBhgGAAAAwf4MAwMwMGAYYDGGYYYGGIYAAABgABgAAeAwYAzAMMwzDAMwzA4DgDAAMAMAwf5/h4AweB4MAeB4DgOAEAAgAwAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAwfAeH4f5/h4YZ/g/YZgGGYYeDMHhmDMYxgGAMxhgwAxhmAYZxjMYYzGMYZhmAYBhmGDADGMYBznGYZnjMYxgGGYBgGAYYMAMYxgHOeZhm+YZjGAYZgGAYBhgwAxmGAf55mGbZhmYYBhmAYBgGGDADGYYBtm2YZtmGfhgGGfh+Gef4MAMfBgG2bZhm2f5jGAYZgGAYZhgwAxmGAbZnmGbxhmGYBhmAYBhmGDADGYYBtmeYZmGGYZgGGYBgGGYYMGMYxgGGY5hmAYZhmGYZgGAYZhgwYxjGAYZjmGMZhmMMxjGAYAzmGDA2GGYBhmGMwfGGfgeH4f5gB6YZ/hwYZ/mGYYeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfgeH4Hh/mGYZhmGYZ/j8AA/AwABjDMYwzAwYZhmGYZhgGMAwAMHgAGGYZhmGDBhmGYYzDMAYwDAAwzAAYZhmGYAMGGYZhjMMwDDAGADGGABhmGYZgAwYYzGGHgeAYMAYAMAAAGGYZhjADBhjMbYeB4BgwAwAwAAAYxhmMHgMGGMxtgwDAMDADADAAAB+GGfgDAwYYeG2HgMBgMAGAMAAAGAYZmAGDBhh4bYeAwGAwAYAwAAAYBtmMAYMGGHhzjMDAwDAAwDAAABgGeYxhgwYYMHOMwMGAMADAMAAAGAMxhjMDAzAwYZhgwYAwAGAwAAAYAfGGHgMB4DBhmGDB/j8AY/AAAAAAGAAAAAAAAAAAAAAAAAAAAAB/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgABgAAAYAA8ABgAAABgDwAAAAADAAGAAABgAGYAGAAAAGADAAAAAAGAAYAAAGAAZgAYAMAGYAMAAAAAAAABgAAAYABgABgAwAZgAwAAAAAAAAGAAABgAGAAGAAAAGADAAAAAAAB8bgfB2Hh+D6bg8AeYwMFsbgeAAMZzDGM4zBgY5zAwAZmAwf5zDMAABmGYBhmGGBjGGDABmwDBtmGYYAD+YZgGGf4YGMYYMAGeAMG2YZhgAYZhmAYZgBgYxhgwAZ8AwbZhmGABhmGYBhmAGA+GGDABmYDBtmGYYAGGcwxjOMYYGAYYMAGYwMG2YYzAAPpuB8HYfBgPxhn+AZhn+bZhh4AAAAAAAAAAABhgAAAxgAAAAAAAAAAAAAAAAAAAGGAAADGAAAAAAAAAAAAAAAAAAAAYYAAAMYAAAAAAAAAAAAAAAAAAAA/AAAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4MHgOYeAAAAAAAAAAAAAAAAAAAMAwDBtjMAAAAAAAYAAAAAAAAAAAwDAMGcYYAAAAAABgAAAAAAAAAADAMAwABhgAAAAAAGAAAAAAAAAAAMAwDAAGGbgdm8Px+GGYZhmGYY/gwDAMAAAxzDOOZhhgYZhmGMxhgGeAMAeAAGGGYYwGAGBhjMYYeGGAwMAwDAAAwYZhjAPwYGGMxtgwYYGAwDAMAADBhmGMABhgYYeG2DBhgwDAMAwAAMGGYYwAGGBhh4bYeGGGAMAwDAAAAcwzjAYYZjODB/jMM4wAwDAMAADBuB2MA/A8HYMDMYYdj+B4MHgAAMGAAYAAAAAAAAAAAAGAAAAAAAAAAYABgAAAAAAAAAAAYYAAAAAAAAABgAGAAAAAAAAAAAAzAAAAAAAAAAGAAYAAAAAAAAAAAB4AAAAAAAAAA"],
+  };
+  for (const font of Object.values(fonts)) font[2] = atob(font[2]);
+
+  const elements = {
+    layer: { name: "Layer name", x: 28, y: 3, font: "9x18" },
+    wpmLabel: { name: "WPM label", x: 34, y: 35, font: "7x13" },
+    wpm: { name: "WPM value", x: 34, y: 49, font: "10x20" },
+    connection: { name: "Connection", x: 57, y: 2, w: 9, h: 21 },
+    modifiers: { name: "Modifiers", x: 24, y: 88, w: 19, h: 30 },
+    locks: { name: "Lock indicators", x: 2, y: 150, w: 4, h: 10 },
+    battery: { name: "Battery", x: 39, y: 151, w: 29, h: 9 },
+    custom: { name: "Custom text", x: 34, y: 125, font: "7x13", text: "LILY58" },
+  };
+  const firmwareLayout = () => ({
+    rotated: false,
+    inverted: false,
+    items: Object.fromEntries(Object.entries(elements).map(([id, element]) => [
+      id, {
+        x: element.x,
+        y: element.y,
+        visible: id !== "custom",
+        ...(element.font ? { font: element.font } : {}),
+        ...(id === "custom" ? { text: element.text } : {}),
+      },
+    ])),
+  });
+  let layouts = { left: firmwareLayout(), right: firmwareLayout() };
+  let mode = "state";
+  let drag = null;
+  const panels = Object.fromEntries(sides.map(side => {
+    const figure = root.querySelector('[data-side="' + side + '"]');
+    const canvas = figure.querySelector("canvas");
+    return [side, { figure, canvas, ctx: canvas.getContext("2d") }];
+  }));
+  for (const [id, element] of Object.entries(elements)) editor.element.add(new Option(element.name, id));
+
+  const clamp = (number, max) => Math.min(max, Math.max(0, Math.round(number)));
+  const currentLayout = () => layouts[editor.side.value];
+  const currentItem = () => currentLayout().items[editor.element.value];
+
+  function textFor(id, item) {
+    switch (id) {
+      case "layer": return state.layer.value;
+      case "wpmLabel": return "WPM";
+      case "wpm": return String(clamp(Number(state.wpm.value), 65535));
+      case "custom": return item.text;
+      default: return "";
+    }
+  }
+
+  function bitmapText(ctx, text, font, x, y) {
+    const [w, h, data] = fonts[font];
+    const stride = w * 2;
+    for (const char of text) {
+      const code = char.charCodeAt(0);
+      const glyph = (code >= 32 && code <= 126 ? code : 63) - 32;
+      const col = (glyph % 16) * w;
+      const row = Math.floor(glyph / 16) * h;
+      for (let dy = 0; dy < h; dy++) {
+        for (let dx = 0; dx < w; dx++) {
+          const bit = col + dx;
+          const byte = data.charCodeAt((row + dy) * stride + (bit >> 3));
+          if (byte & (0x80 >> (bit & 7))) ctx.fillRect(x + dx, y + dy, 1, 1);
+        }
+      }
+      x += w;
+    }
+  }
+
+  function drawRows(ctx, rows, x, y) {
+    rows.forEach((row, dy) => {
+      for (let dx = 0; dx < row.length; dx++) {
+        if (row[dx] === "#") ctx.fillRect(x + dx, y + dy, 1, 1);
+      }
+    });
+  }
+
+  function statusIcon(ctx, id, side, x, y, background) {
+    if (id === "connection") {
+      const connected = side === "left" ? state.hostConnected.checked : state.splitConnected.checked;
+      drawRows(ctx, ["..#####..", ".##..###.", "###...###", "###.#..##", "#...##..#",
+        "##..#..##", "###...###", "###...###", "##..#..##", "#...##..#", "###.#..##",
+        "###...###", ".##..###.", "..#####.."], x, y);
+      drawRows(ctx, connected ? ["....#", "...#.", "#..#.", ".##..", "..#.."]
+        : ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], x + 2, y + 16);
+    } else if (id === "modifiers") {
+      const modifiers = [
+        ["shift", [0x18, 0x3c, 0x7e, 0x18, 0x18, 0x18, 0x18, 0]],
+        ["ctrl", [0, 0x18, 0x3c, 0x66, 0xc3, 0, 0, 0]],
+        ["alt", [0x18, 0x24, 0x42, 0x7e, 0x42, 0x42, 0, 0]],
+        ["gui", [0, 0x6c, 0x6c, 0, 0x6c, 0x6c, 0, 0]],
+      ];
+      modifiers.forEach(([key, rows], i) => {
+        const left = x + i % 2 * 11;
+        const top = y + Math.floor(i / 2) * 20;
+        rows.forEach((row, dy) => {
+          for (let dx = 0; dx < 8; dx++) {
+            if (row & (0x80 >> dx)) ctx.fillRect(left + dx, top + dy, 1, 1);
+          }
+        });
+        if (state[key].checked) ctx.fillRect(left, top + 9, 8, 1);
+      });
+    } else if (id === "locks") {
+      if (state.caps.checked) drawRows(ctx, [".##.", "####", "####", ".##."], x, y);
+      if (state.num.checked) drawRows(ctx, [".##.", "####", "####", ".##."], x, y + 6);
+    } else {
+      const pct = clamp(Number(state[side + "Battery"].value), 100);
+      const label = pct + "%";
+      bitmapText(ctx, label, "6x9", x + 21 - label.length * 6, y + 1);
+      ctx.fillRect(x + 25, y, 3, 1);
+      ctx.fillRect(x + 24, y + 1, 5, 8);
+      ctx.save();
+      ctx.fillStyle = background;
+      ctx.fillRect(x + 25, y + 2, 3, 6 - Math.ceil(pct * 6 / 100));
+      ctx.restore();
+    }
+  }
+
+  function bounds(id, item) {
+    if (!item.font) return { x: item.x, y: item.y, w: elements[id].w, h: elements[id].h };
+    const [w, h] = fonts[item.font];
+    const textWidth = Math.max(1, textFor(id, item).length * w);
+    return { x: item.x - Math.floor(textWidth / 2), y: item.y, w: textWidth, h };
+  }
+
+  function render() {
+    for (const side of sides) {
+      const { figure, canvas, ctx } = panels[side];
+      const layout = layouts[side];
+      const background = layout.inverted ? "#24291f" : "#d9ddc6";
+      const ink = layout.inverted ? "#d9ddc6" : "#24291f";
+      const asleep = state.asleep.checked;
+      figure.toggleAttribute("data-selected", mode === "layout" && editor.side.value === side);
+      canvas.setAttribute("aria-label", side + " display, " + (asleep ? "asleep" : state.layer.value + ", " + state.wpm.value + " words per minute"));
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, width, height);
+      if (asleep) continue;
+      ctx.save();
+      if (layout.rotated) {
+        ctx.translate(width, height);
+        ctx.rotate(Math.PI);
+      }
+      ctx.fillStyle = ink;
+      for (const [id, item] of Object.entries(layout.items)) {
+        if (!item.visible) continue;
+        const box = bounds(id, item);
+        if (item.font) bitmapText(ctx, textFor(id, item), item.font, box.x, box.y);
+        else statusIcon(ctx, id, side, box.x, box.y, background);
+      }
+      ctx.restore();
+    }
+  }
+
+  function syncEditor() {
+    const id = editor.element.value;
+    const layout = currentLayout();
+    const item = layout.items[id];
+    editor.x.value = item.x;
+    editor.y.value = item.y;
+    editor.visible.checked = item.visible;
+    editor.inverted.checked = layout.inverted;
+    editor.rotated.checked = layout.rotated;
+    root.querySelector("[data-font]").hidden = !item.font;
+    root.querySelector("[data-custom]").hidden = id !== "custom";
+    if (item.font) editor.font.value = item.font;
+    if (id === "custom") editor.text.value = item.text;
+    root.querySelector("#lab-hint").textContent = item.font
+      ? "Text is centered on X. Drag it on the display or enter a position."
+      : "X and Y mark the upper-left corner. Drag the element or enter a position.";
+    root.querySelector("#lab-copy").textContent = "Copy layout to " + (editor.side.value === "left" ? "right" : "left");
+  }
+
+  function setMode(next) {
+    mode = next;
+    for (const button of root.querySelectorAll("[data-tab]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.tab === mode));
+    }
+    stateForm.hidden = mode !== "state";
+    layoutForm.hidden = mode !== "layout";
+    syncEditor();
+    render();
+  }
+
+  function selectItem(side, id) {
+    editor.side.value = side;
+    editor.element.value = id;
+    setMode("layout");
+  }
+
+  root.querySelectorAll("[data-tab]").forEach(button => {
+    button.addEventListener("click", () => setMode(button.dataset.tab));
+  });
+  stateForm.addEventListener("input", render);
+  stateForm.addEventListener("submit", event => event.preventDefault());
+  layoutForm.addEventListener("submit", event => event.preventDefault());
+  layoutForm.addEventListener("input", event => {
+    const { name, value, checked } = event.target;
+    const item = currentItem();
+    if (name === "side" || name === "element") syncEditor();
+    else if (name === "x" || name === "y") {
+      if (value !== "") item[name] = clamp(Number(value), name === "x" ? width - 1 : height - 1);
+    } else if (name === "visible") item.visible = checked;
+    else if (name === "inverted" || name === "rotated") currentLayout()[name] = checked;
+    else if (name === "font" || name === "text") item[name] = value;
+    render();
+  });
+  layoutForm.addEventListener("change", event => {
+    if (event.target.name === "x" || event.target.name === "y") syncEditor();
+  });
+
+  function screenPoint(canvas, side, event) {
+    const box = canvas.getBoundingClientRect();
+    const x = (event.clientX - box.left) * width / box.width;
+    const y = (event.clientY - box.top) * height / box.height;
+    return layouts[side].rotated ? { x: width - x, y: height - y } : { x, y };
+  }
+
+  for (const side of sides) {
+    const { canvas } = panels[side];
+    canvas.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || state.asleep.checked) return;
+      const point = screenPoint(canvas, side, event);
+      const hit = Object.entries(layouts[side].items).reverse().find(([id, item]) => {
+        const box = bounds(id, item);
+        return item.visible && point.x >= box.x && point.x < box.x + box.w
+          && point.y >= box.y && point.y < box.y + box.h;
+      });
+      if (!hit) return;
+      const [id, item] = hit;
+      drag = { side, id: event.pointerId, item, dx: point.x - item.x, dy: point.y - item.y };
+      selectItem(side, id);
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (drag?.id !== event.pointerId || drag.side !== side) return;
+      const point = screenPoint(canvas, side, event);
+      drag.item.x = clamp(point.x - drag.dx, width - 1);
+      drag.item.y = clamp(point.y - drag.dy, height - 1);
+      syncEditor();
+      render();
+    });
+    canvas.addEventListener("lostpointercapture", () => { drag = null; });
+  }
+
+  root.querySelector("#lab-copy").addEventListener("click", () => {
+    const other = editor.side.value === "left" ? "right" : "left";
+    layouts[other] = structuredClone(currentLayout());
+    render();
+  });
+  root.querySelector("#lab-reset").addEventListener("click", () => {
+    layouts[editor.side.value] = firmwareLayout();
+    syncEditor();
+    render();
+  });
+
+  // Save an editable snapshot the user can keep and load in another browser session.
+  root.querySelector("#lab-export").addEventListener("click", () => {
+    jsonField.value = JSON.stringify({ version: 1, ...layouts }, null, 2);
+    jsonField.focus();
+    jsonField.select();
+    message.value = "Layout selected and ready to copy.";
+  });
+  root.querySelector("#lab-import").addEventListener("click", () => {
+    try {
+      const snapshot = JSON.parse(jsonField.value);
+      if (snapshot?.version !== 1) throw new Error("Expected a version 1 Lily58 layout.");
+      const next = {};
+      for (const side of sides) {
+        const saved = snapshot[side];
+        if (!saved?.items) throw new Error("The layout is missing the " + side + " panel.");
+        const panel = firmwareLayout();
+        panel.rotated = saved.rotated === true;
+        panel.inverted = saved.inverted === true;
+        for (const [id, item] of Object.entries(panel.items)) {
+          const imported = saved.items[id];
+          if (!imported) continue;
+          for (const [coord, max] of [["x", width - 1], ["y", height - 1]]) {
+            if (Number.isFinite(imported[coord])) item[coord] = clamp(imported[coord], max);
+          }
+          if (typeof imported.visible === "boolean") item.visible = imported.visible;
+          if (item.font && Object.hasOwn(fonts, imported.font)) item.font = imported.font;
+          if (id === "custom" && typeof imported.text === "string") item.text = imported.text.slice(0, 24);
+        }
+        next[side] = panel;
+      }
+      layouts = next;
+      syncEditor();
+      render();
+      message.value = "Loaded the layout for both panels.";
+    } catch (error) {
+      message.value = "Could not load the layout. " + error.message;
+    }
+  });
+
+  setMode("state");
+})();
+</script>

@@ -16,6 +16,8 @@ Both nice!view displays show the active layer by name and the typing speed in wo
 
 On the nice!nano v2, the driver brings `P0_13` high to enable external VCC and waits 50 ms before using SPI. [ZMK nice!nano v2 board definition](https://github.com/zmkfirmware/zmk/blob/v0.2/app/boards/arm/nice_nano/nice_nano_v2.dts)
 
+Open the [display lab](tools/display-lab.html) in a browser to try layouts on both 68 × 160 panels. Use **Keyboard state** to try different layers and status values. In **Layout editor**, drag an element on the panel or set its coordinates, visibility, and font. Use **Save or load a layout** to keep the JSON for your draft. To put a design on the keyboard, apply it to the [firmware renderer](src/nice_view.rs) and rebuild both UF2s.
+
 ## Build and package
 
 ### With Nix
