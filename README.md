@@ -10,9 +10,9 @@ The GPIO order and the 58 matrix positions follow the [ZMK Lily58 shield](https:
 
 On BT, the number-row keys 1 through 5 select profiles 0 through 4. The two inner keys select profiles 0 and 1. The two thumb keys labeled BT CLR clear the active host bond. RMK also clears an individual profile's bond when you hold its profile key for five seconds. Braces and plus use shifted US-layout HID keycodes.
 
-## OLED displays
+## nice!view displays
 
-Both halves use RMK's built-in OLED status screen. The display setup in [`src/oled.rs`](src/oled.rs) uses 128×32 SSD1306 modules at I²C address `0x3c`, with SDA on `P0_17` and SCL on `P0_20`. An I²C failure disables the display until the next boot so it cannot stall key scanning. [Lily58 display definition](https://github.com/zmkfirmware/zmk/blob/main/app/boards/shields/lily58/lily58.dtsi) · [nice!nano I²C pin assignment](https://github.com/zmkfirmware/zmk/blob/main/app/module/boards/nicekeyboards/nice_nano/nice_nano-pinctrl.dtsi)
+Both halves use RMK's status renderer on a portrait 160×68 nice!view memory LCD. The [display driver](src/nice_view.rs) uses the standard adapter wiring with chip select on `P0_06`, MOSI on `P0_17`, and clock on `P0_20`. It keeps the panel's VCOM signal alternating during sleep and renders from keyboard status events. [nice!view pinout](https://nicekeyboards.com/docs/nice-view/pinout-schematic/) · [ZMK adapter wiring](https://github.com/zmkfirmware/zmk/tree/main/app/boards/shields/nice_view_adapter)
 
 ## Build and package
 
@@ -53,7 +53,7 @@ for half in [lily58-left lily58-right] {
 1. Double-tap reset on each controller to open its UF2 drive. Copy `lily58-left.uf2` to the left controller and `lily58-right.uf2` to the right. [nice!nano flashing instructions](https://nicekeyboards.com/docs/nice-nano/getting-started/#flashing-firmware-and-bootloaders)
 2. Power both halves and plug the left into USB. Check that keys on both halves register, especially the two inner keys and the eight thumb keys.
 3. Check Lower, Raise, the shifted symbols, and the Ctrl+GUI+Space shortcut. Then unplug USB, select a Bluetooth profile, and pair with **RMK Lily58**. Check profile switching and that the right half reconnects after a power cycle.
-4. With both halves connected, check that both OLEDs show the status screen and that the layer indicator changes when you hold Lower or Raise.
+4. With both halves connected, check that both nice!view displays show the status screen and that the layer indicator changes when you hold Lower or Raise.
 
 ### If Linux reports an input/output error during the copy
 
