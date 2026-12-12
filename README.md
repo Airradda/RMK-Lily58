@@ -54,3 +54,9 @@ for half in [lily58-left lily58-right] {
 2. Power both halves and plug the left into USB. Check that keys on both halves register, especially the two inner keys and the eight thumb keys.
 3. Check Lower, Raise, the shifted symbols, and the Ctrl+GUI+Space shortcut. Then unplug USB, select a Bluetooth profile, and pair with **RMK Lily58**. Check profile switching and that the right half reconnects after a power cycle.
 4. With both halves connected, check that both OLEDs show the status screen and that the layer indicator changes when you hold Lower or Raise.
+
+### If Linux reports an input/output error during the copy
+
+The UF2 drive disappears when the bootloader finishes writing and starts the firmware. Linux can still be flushing writes to the drive at that point and report an input/output error. [Adafruit bootloader source](https://github.com/adafruit/Adafruit_nRF52_Bootloader/blob/master/src/usb/msc_uf2.c#L185-L227)
+
+For the left half, look for `RMK Keyboard` with USB ID `4c4b:4643` in `journalctl -k` or try typing over USB. For the right half, power both halves and try a right-side key with the left plugged into USB. The right half sends its keys to the left over Bluetooth.
