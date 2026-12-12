@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 rmk = { version = "=0.9.0", default-features = false, features = [
-    "adafruit_bl", "async_matrix", "defmt", "nrf52840_ble", "split", "ssd1306", "storage", "watchdog",
+    "adafruit_bl", "defmt", "nrf52840_ble", "split", "ssd1306", "storage", "watchdog",
 ] }
 nrf-sdc = { version = "0.4.0", features = ["defmt", "peripheral", "central", "nrf52840"] }
 nrf-mpsl = { version = "0.4.0", features = ["defmt", "critical-section-impl", "nrf52840"] }
@@ -18,6 +18,7 @@ embassy-nrf = { version = "0.11", features = [
     "defmt", "nrf52840", "time-driver-rtc1", "gpiote", "unstable-pac", "nfc-pins-as-gpio", "time",
 ] }
 embassy-executor = { version = "0.10", features = ["defmt", "platform-cortex-m", "executor-thread"] }
+embedded-hal-async = "1"
 defmt = "1"
 defmt-rtt = "1"
 panic-probe = { version = "1", features = ["print-defmt"] }

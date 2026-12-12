@@ -12,7 +12,7 @@ On BT, the number-row keys 1 through 5 select profiles 0 through 4. The two inne
 
 ## OLED displays
 
-Both halves use RMK's built-in OLED status screen. The configuration assumes the standard Lily58 128×32 SSD1306 modules at I²C address `0x3c`, with SDA on `P0_17` and SCL on `P0_20` on each nice!nano v2. If a screen is mounted upside down, set `rotation = 180` in that half's display table. [Lily58 display definition](https://github.com/zmkfirmware/zmk/blob/main/app/boards/shields/lily58/lily58.dtsi) · [nice!nano I²C pin assignment](https://github.com/zmkfirmware/zmk/blob/main/app/module/boards/nicekeyboards/nice_nano/nice_nano-pinctrl.dtsi)
+Both halves use RMK's built-in OLED status screen. The display setup in [`src/oled.rs`](src/oled.rs) uses 128×32 SSD1306 modules at I²C address `0x3c`, with SDA on `P0_17` and SCL on `P0_20`. An I²C failure disables the display until the next boot so it cannot stall key scanning. [Lily58 display definition](https://github.com/zmkfirmware/zmk/blob/main/app/boards/shields/lily58/lily58.dtsi) · [nice!nano I²C pin assignment](https://github.com/zmkfirmware/zmk/blob/main/app/module/boards/nicekeyboards/nice_nano/nice_nano-pinctrl.dtsi)
 
 ## Build and package
 
@@ -59,4 +59,4 @@ for half in [lily58-left lily58-right] {
 
 The UF2 drive disappears when the bootloader finishes writing and starts the firmware. Linux can still be flushing writes to the drive at that point and report an input/output error. [Adafruit bootloader source](https://github.com/adafruit/Adafruit_nRF52_Bootloader/blob/master/src/usb/msc_uf2.c#L185-L227)
 
-For the left half, look for `RMK Keyboard` with USB ID `4c4b:4643` in `journalctl -k` or try typing over USB. For the right half, power both halves and try a right-side key with the left plugged into USB. The right half sends its keys to the left over Bluetooth.
+For the left half, look for `RMK Lily58` with USB ID `4c4b:4643` in `journalctl -k` or try typing over USB. For the right half, power both halves and try a right-side key with the left plugged into USB. The right half sends its keys to the left over Bluetooth.

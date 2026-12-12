@@ -2117,6 +2117,7 @@ dependencies = [
  "embassy-executor",
  "embassy-nrf",
  "embassy-time",
+ "embedded-hal-async",
  "nrf-mpsl",
  "nrf-sdc",
  "panic-probe",
