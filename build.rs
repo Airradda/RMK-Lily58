@@ -98,6 +98,7 @@ fn append_layout(output: &mut String, panel: &Value, name: &str) {
                 "row" => "(4)".to_owned(),
                 _ => panic!("{name} modifier layout"),
             },
+            "locks" => format!("({})", item["showNumLock"].as_bool().unwrap_or(true)),
             _ => String::new(),
         };
         writeln!(

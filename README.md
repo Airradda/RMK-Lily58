@@ -16,6 +16,8 @@ Both nice!view displays use the same status layout. The original monogram shows 
 
 On the nice!nano v2, the driver brings `P0_13` high to enable external VCC and waits 50 ms before using SPI. [ZMK nice!nano v2 board definition](https://github.com/zmkfirmware/zmk/blob/v0.2/app/boards/arm/nice_nano/nice_nano_v2.dts)
 
+The lock dot shows the host's Caps Lock state. This layout hides Num Lock because the keymap has no Num Lock binding. To show it in a custom layout, turn on **Show Num Lock** under **Lock indicators** in the display lab.
+
 Open the [display lab](tools/display-lab.html) in a browser to try layouts on both 68 × 160 panels. Select a panel, then drag an element on the canvas or select it from the element list to edit its coordinates and font. Use the checkboxes in the element list to show or hide items, and **Keyboard state** to try different layers and status values. Save or load the draft JSON under **Layout file**. The firmware builds from [display-layout.json](src/display-layout.json). Update that file with an exported design and rebuild both UF2s to apply it.
 
 **Element scale** changes the pixels an item uses on the panel. **Zoom** changes the browser view. Set **WPM alignment** to **Left** to keep the value's starting position fixed as digits are added. Choose **One row** for horizontal modifiers, or use **Panel settings → Apply glance preset** to put a larger battery readout below a single modifier row. The left firmware displays the last macro trigger, Bluetooth profile selection, bond clear, or Ctrl+GUI+Space shortcut. Enter a sample under **Keyboard state** to preview a label in the lab.

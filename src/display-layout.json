@@ -37,7 +37,8 @@
         "x": 62,
         "y": 2,
         "visible": true,
-        "scale": 1
+        "scale": 1,
+        "showNumLock": false
       },
       "battery": {
         "x": 25,
@@ -133,7 +134,8 @@
         "x": 62,
         "y": 2,
         "visible": true,
-        "scale": 1
+        "scale": 1,
+        "showNumLock": false
       },
       "battery": {
         "x": 25,

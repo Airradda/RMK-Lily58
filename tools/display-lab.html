@@ -235,6 +235,7 @@
           </select></label>
           <label class="lab-field" data-custom hidden><span>Text</span><input name="text" type="text" maxlength="24"></label>
         </div>
+        <label class="lab-inline-field" data-num-lock hidden><input type="checkbox" name="showNumLock"> Show Num Lock</label>
         <p id="lab-hint" class="lab-muted"></p>
         <div class="lab-bitmap-editor" id="lab-bitmap" hidden>
           <div class="lab-fields">
@@ -585,7 +586,7 @@
       });
     } else if (id === "locks") {
       if (state.caps.checked) drawRows(ctx, [".##.", "####", "####", ".##."], x, y);
-      if (state.num.checked) drawRows(ctx, [".##.", "####", "####", ".##."], x, y + 6);
+      if (item.showNumLock !== false && state.num.checked) drawRows(ctx, [".##.", "####", "####", ".##."], x, y + 6);
     } else {
       const pct = clamp(Number(state[side + "Battery"].value), 100);
       const label = pct + "%";
@@ -610,6 +611,7 @@
     if (item.artwork) return { w: item.artwork.width, h: item.artwork.height };
     if (item.bitmap) return { w: item.bitmap.width, h: item.bitmap.height };
     if (id === "modifiers") return modifierLayouts[item.modifierLayout];
+    if (id === "locks" && item.showNumLock === false) return { w: 4, h: 4 };
     if (!item.font) return elements[id];
     const [w, h] = fonts[textFont(id, item)];
     return { w: Math.max(1, textFor(id, item).length * w), h };
@@ -729,6 +731,8 @@
     root.querySelector("[data-custom]").hidden = id !== "custom";
     root.querySelector("[data-modifier-layout]").hidden = id !== "modifiers";
     root.querySelector("[data-wpm-align]").hidden = id !== "wpm";
+    root.querySelector("[data-num-lock]").hidden = id !== "locks";
+    if (id === "locks") editor.showNumLock.checked = item.showNumLock !== false;
     if (id === "wpm") editor.align.value = item.align ?? "center";
     if (id === "modifiers") editor.modifierLayout.value = item.modifierLayout;
     bitmapEditor.hidden = !item.bitmap;
@@ -777,7 +781,8 @@
       item[name] = name === "scale" ? Number(value) : value;
       fitElement(selection.id, item);
       syncEditor();
-    } else if (name === "inverted" || name === "rotated") currentLayout()[name] = checked;
+    } else if (name === "showNumLock") item.showNumLock = checked;
+    else if (name === "inverted" || name === "rotated") currentLayout()[name] = checked;
     else if (name === "text") item.text = value;
     render();
   });
@@ -1004,6 +1009,7 @@
           }
           if (item.font && Object.hasOwn(fonts, imported.font)) item.font = imported.font;
           if (id === "wpm" && (imported.align === "center" || imported.align === "left")) item.align = imported.align;
+          if (id === "locks" && typeof imported.showNumLock === "boolean") item.showNumLock = imported.showNumLock;
           if (id === "custom" && typeof imported.text === "string") item.text = imported.text.slice(0, 24);
           if (id === "connection" && (imported.link === "host" || imported.link === "split")) item.link = imported.link;
           const bitmapField = isConnection(id) ? "artwork" : "bitmap";

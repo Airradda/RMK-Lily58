@@ -37,7 +37,7 @@ enum Kind {
     Wpm(&'static MonoFont<'static>, bool),
     Connection(Link, Option<Bitmap>),
     Modifiers(usize),
-    Locks,
+    Locks(bool),
     Battery,
     LastAction(&'static MonoFont<'static>),
     Custom(&'static MonoFont<'static>, &'static str),
@@ -129,8 +129,11 @@ impl Layout {
                     }
                 }
                 Kind::Modifiers(columns) => modifiers(&mut part, status, *columns),
-                Kind::Locks => {
-                    for (active, y) in [(status.caps_lock, 0), (status.num_lock, 6)] {
+                Kind::Locks(show_num_lock) => {
+                    for (active, y) in [
+                        (status.caps_lock, 0),
+                        (*show_num_lock && status.num_lock, 6),
+                    ] {
                         if active {
                             rect(&mut part, 1, y, 2, 4, On);
                             rect(&mut part, 0, y + 1, 4, 2, On);
