@@ -19,11 +19,12 @@
         "font": "7x13"
       },
       "wpm": {
-        "x": 35,
+        "x": 26,
         "y": 0,
         "visible": true,
         "scale": 1,
-        "font": "9x18"
+        "font": "9x18",
+        "align": "left"
       },
       "modifiers": {
         "x": 3,
@@ -114,11 +115,12 @@
         "font": "7x13"
       },
       "wpm": {
-        "x": 35,
+        "x": 26,
         "y": 0,
         "visible": true,
         "scale": 1,
-        "font": "9x18"
+        "font": "9x18",
+        "align": "left"
       },
       "modifiers": {
         "x": 3,

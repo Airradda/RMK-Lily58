@@ -1,7 +1,10 @@
 use core::fmt::Write as _;
 
 use embedded_graphics::{
-    mono_font::{MonoFont, MonoTextStyle, ascii::FONT_6X9},
+    mono_font::{
+        MonoFont, MonoTextStyle,
+        ascii::{FONT_6X9, FONT_7X13_BOLD},
+    },
     pixelcolor::BinaryColor::{self, Off, On},
     prelude::*,
     primitives::Rectangle,
@@ -31,7 +34,7 @@ struct Element {
 enum Kind {
     Layer(&'static MonoFont<'static>),
     WpmLabel(&'static MonoFont<'static>),
-    Wpm(&'static MonoFont<'static>),
+    Wpm(&'static MonoFont<'static>, bool),
     Connection(Link, Option<Bitmap>),
     Modifiers(usize),
     Locks,
@@ -93,10 +96,28 @@ impl Layout {
                     centered_text(&mut part, layer, font);
                 }
                 Kind::WpmLabel(font) => centered_text(&mut part, "WPM", font),
-                Kind::Wpm(font) => {
+                Kind::Wpm(font, left_aligned) => {
                     let mut value = String::<5>::new();
                     let _ = write!(value, "{}", status.wpm);
-                    centered_text(&mut part, &value, font);
+                    if *left_aligned {
+                        let scaled_width = |font: &MonoFont<'_>| {
+                            scaled(
+                                font.character_size.width as i32 * value.len() as i32,
+                                item.scale,
+                            )
+                        };
+                        let available = SIZE.width as i32 - item.x;
+                        let font = if scaled_width(font) > available
+                            && scaled_width(&FONT_7X13_BOLD) <= available
+                        {
+                            &FONT_7X13_BOLD
+                        } else {
+                            font
+                        };
+                        draw_text(&mut part, &value, font);
+                    } else {
+                        centered_text(&mut part, &value, font);
+                    }
                 }
                 Kind::Connection(link, artwork) => {
                     let connected = match link {
@@ -158,6 +179,10 @@ fn centered_text<D: DrawTarget<Color = BinaryColor>>(
 ) {
     let length = text.chars().count() as i32;
     target.origin.x -= scaled(font.character_size.width as i32 * length, target.scale) / 2;
+    draw_text(target, text, font);
+}
+
+fn draw_text<D: DrawTarget<Color = BinaryColor>>(target: &mut D, text: &str, font: &MonoFont<'_>) {
     let _ = Text::with_baseline(
         text,
         Point::zero(),

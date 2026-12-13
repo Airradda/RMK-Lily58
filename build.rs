@@ -60,7 +60,15 @@ fn append_layout(output: &mut String, panel: &Value, name: &str) {
             _ => panic!("{name} {id} scale"),
         };
         let args = match id {
-            "layer" | "wpmLabel" | "wpm" | "lastAction" => format!("(&{})", font(item)),
+            "layer" | "wpmLabel" | "lastAction" => format!("(&{})", font(item)),
+            "wpm" => {
+                let left_aligned = match item["align"].as_str().unwrap_or("center") {
+                    "left" => true,
+                    "center" => false,
+                    other => panic!("{name} WPM alignment {other}"),
+                };
+                format!("(&{}, {left_aligned})", font(item))
+            }
             "custom" => format!(
                 "(&{}, {:?})",
                 font(item),
