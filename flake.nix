@@ -56,6 +56,8 @@
           };
         in
         rec {
+          rynkClient = import ./nix/rynk-client.nix { inherit pkgs; };
+
           shell = pkgs.mkShell {
             packages = tools;
             env = buildEnv;
@@ -98,17 +100,39 @@
             '';
           };
 
-          firmwareCheck = pkgs.runCommand "lily58-uf2-check" {
+          # RMK's configuration macro reads Cargo.toml directly, so a CLI
+          # feature flag alone cannot enable the host service.
+          rynkFirmware = firmware.overrideAttrs {
+            pname = "rmk-lily58-rynk";
+            postPatch = ''
+              substituteInPlace Cargo.toml --replace-fail '"split", "storage"' '"rynk", "split", "storage"'
+              substituteInPlace keyboard.toml --replace-fail 'vial_enabled = false' 'vial_enabled = false
+              rynk_enabled = true'
+            '';
+            preBuild = ''
+              # This feature adds edges to already vendored byteorder and cobs.
+              cargo update --offline -p rmk
+            '';
+          };
+
+          firmwareCheck = image: pkgs.runCommand "lily58-uf2-check" {
             nativeBuildInputs = [ pkgs.python3 ];
           } ''
-            python3 ${./nix/check-uf2.py} ${firmware} ${./keyboard.toml}
+            python3 ${./nix/check-uf2.py} ${image} ${./keyboard.toml}
             touch "$out"
           '';
         };
     in
     {
       devShells = forLinux (system: { default = (forHost system).shell; });
-      packages = forLinux (system: { default = (forHost system).firmware; });
-      checks = forLinux (system: { firmware = (forHost system).firmwareCheck; });
+      packages = forLinux (system: {
+        default = (forHost system).firmware;
+        rynk = (forHost system).rynkFirmware;
+        rynk-client = (forHost system).rynkClient;
+      });
+      checks = forLinux (system: let host = forHost system; in {
+        firmware = host.firmwareCheck host.firmware;
+        rynk = host.firmwareCheck host.rynkFirmware;
+      });
     };
 }
