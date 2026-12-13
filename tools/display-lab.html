@@ -543,17 +543,15 @@
       const connected = link === "host"
         ? state.hostConnected.checked && (side === "left" || state.splitConnected.checked)
         : state.splitConnected.checked;
+      if (!connected) return;
       if (item.artwork) {
-        const ink = ctx.fillStyle;
-        drawBitmap(ctx, item.artwork, x, y, connected ? ink : background, connected ? background : ink);
-        ctx.fillStyle = ink;
+        drawBitmap(ctx, item.artwork, x, y, ctx.fillStyle, background);
         return;
       }
       drawRows(ctx, ["..#####..", ".##..###.", "###...###", "###.#..##", "#...##..#",
         "##..#..##", "###...###", "###...###", "##..#..##", "#...##..#", "###.#..##",
         "###...###", ".##..###.", "..#####.."], x, y);
-      drawRows(ctx, connected ? ["....#", "...#.", "#..#.", ".##..", "..#.."]
-        : ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], x + 2, y + 16);
+      drawRows(ctx, ["....#", "...#.", "#..#.", ".##..", "..#.."], x + 2, y + 16);
     } else if (id === "modifiers") {
       const modifiers = [
         ["shift", [0x18, 0x3c, 0x7e, 0x18, 0x18, 0x18, 0x18, 0]],
@@ -578,8 +576,14 @@
     } else {
       const pct = clamp(Number(state[side + "Battery"].value), 100);
       const label = pct + "%";
-      // Leave room for all four characters in 100%.
-      bitmapText(ctx, label, "6x9", x + 24 - label.length * 6, y + 1);
+      const start = x + 24 - label.length * 6;
+      if (label.startsWith("10")) {
+        // Tighten the leading 1 while keeping the rest right-aligned.
+        bitmapText(ctx, "1", "6x9", start + 2, y + 1);
+        bitmapText(ctx, label.slice(1), "6x9", start + 6, y + 1);
+      } else {
+        bitmapText(ctx, label, "6x9", start, y + 1);
+      }
       ctx.fillRect(x + 28, y, 3, 1);
       ctx.fillRect(x + 27, y + 1, 5, 8);
       ctx.save();

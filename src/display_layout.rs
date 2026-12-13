@@ -103,8 +103,9 @@ impl Layout {
                         Link::Host => connections.host,
                         Link::Split => connections.split,
                     };
-                    let logo = artwork.as_ref().unwrap_or(&BLUETOOTH);
-                    logo.draw(&mut part, !connected);
+                    if connected {
+                        artwork.as_ref().unwrap_or(&BLUETOOTH).draw(&mut part);
+                    }
                 }
                 Kind::Modifiers(columns) => modifiers(&mut part, status, *columns),
                 Kind::Locks => {
@@ -122,7 +123,7 @@ impl Layout {
                 }
                 Kind::LastAction(font) => centered_text(&mut part, last_action, font),
                 Kind::Custom(font, text) => centered_text(&mut part, text, font),
-                Kind::CustomBitmap(bitmap) => bitmap.draw(&mut part, false),
+                Kind::CustomBitmap(bitmap) => bitmap.draw(&mut part),
             }
         }
     }
@@ -138,13 +139,13 @@ const BLUETOOTH: Bitmap = Bitmap {
 };
 
 impl Bitmap {
-    fn draw<D: DrawTarget<Color = BinaryColor>>(&self, target: &mut D, reverse: bool) {
+    fn draw<D: DrawTarget<Color = BinaryColor>>(&self, target: &mut D) {
         let stride = (self.width as usize).div_ceil(8);
         let _ = target.draw_iter((0..self.height).flat_map(|y| {
             (0..self.width).map(move |x| {
                 let byte = self.bytes[y as usize * stride + x as usize / 8];
                 let ink = byte & (0x80 >> (x % 8)) != 0;
-                Pixel(Point::new(x, y), if ink ^ reverse { On } else { Off })
+                Pixel(Point::new(x, y), if ink { On } else { Off })
             })
         }));
     }
@@ -249,13 +250,17 @@ fn battery<D: DrawTarget<Color = BinaryColor>>(target: &mut D, status: &RenderCo
             0
         }
     };
-    let _ = Text::with_baseline(
-        &label,
-        Point::new(24 - label.len() as i32 * 6, 1),
-        MonoTextStyle::new(&FONT_6X9, On),
-        Baseline::Top,
-    )
-    .draw(target);
+    let style = MonoTextStyle::new(&FONT_6X9, On);
+    let origin = Point::new(24 - label.len() as i32 * 6, 1);
+    let (text, origin) = if label.starts_with("10") {
+        // The narrow 1 leaves too much space before a 0 in this font.
+        let _ =
+            Text::with_baseline("1", origin + Point::new(2, 0), style, Baseline::Top).draw(target);
+        (&label[1..], origin + Point::new(6, 0))
+    } else {
+        (label.as_str(), origin)
+    };
+    let _ = Text::with_baseline(text, origin, style, Baseline::Top).draw(target);
     rect(target, 28, 0, 3, 1, On);
     rect(target, 27, 1, 5, 8, On);
     rect(target, 28, 2, 3, 6 - bars, Off);
