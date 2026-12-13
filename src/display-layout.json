@@ -20,10 +20,10 @@
       },
       "wpm": {
         "x": 26,
-        "y": 0,
+        "y": 2,
         "visible": true,
         "scale": 1,
-        "font": "9x18",
+        "font": "7x13",
         "align": "left"
       },
       "modifiers": {
@@ -116,10 +116,10 @@
       },
       "wpm": {
         "x": 26,
-        "y": 0,
+        "y": 2,
         "visible": true,
         "scale": 1,
-        "font": "9x18",
+        "font": "7x13",
         "align": "left"
       },
       "modifiers": {
