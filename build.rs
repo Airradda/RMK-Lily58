@@ -33,6 +33,7 @@ fn append_layout(output: &mut String, panel: &Value, name: &str) {
         ("wpmLabel", "WpmLabel"),
         ("wpm", "Wpm"),
         ("connection", "Connection"),
+        ("splitConnection", "Connection"),
         ("modifiers", "Modifiers"),
         ("locks", "Locks"),
         ("battery", "Battery"),
@@ -66,14 +67,24 @@ fn append_layout(output: &mut String, panel: &Value, name: &str) {
                 item["text"].as_str().expect("custom text")
             ),
             "bitmap" => format!("({})", bitmap(&item["bitmap"])),
-            "connection" => format!(
-                "({})",
-                if item["artwork"].is_null() {
+            "connection" | "splitConnection" => {
+                let link = match id {
+                    "splitConnection" => "Split",
+                    _ => match item["link"].as_str() {
+                        Some("host") => "Host",
+                        Some("split") => "Split",
+                        None if central => "Host",
+                        None => "Split",
+                        Some(other) => panic!("{name} connection link {other}"),
+                    },
+                };
+                let artwork = if item["artwork"].is_null() {
                     "None".to_owned()
                 } else {
                     format!("Some({})", bitmap(&item["artwork"]))
-                }
-            ),
+                };
+                format!("(Link::{link}, {artwork})")
+            }
             "modifiers" => match item["modifierLayout"].as_str().unwrap_or("grid") {
                 "grid" => "(2)".to_owned(),
                 "row" => "(4)".to_owned(),

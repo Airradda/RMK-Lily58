@@ -25,17 +25,6 @@
         "scale": 1,
         "font": "9x18"
       },
-      "connection": {
-        "x": 1,
-        "y": 144,
-        "visible": true,
-        "scale": 1,
-        "artwork": {
-          "width": 9,
-          "height": 15,
-          "bytes": [32, 0, 48, 0, 240, 0, 112, 0, 24, 0, 30, 0, 27, 0, 25, 128, 27, 0, 30, 0, 24, 0, 112, 0, 240, 0, 48, 0, 32, 0]
-        }
-      },
       "modifiers": {
         "x": 3,
         "y": 122,
@@ -44,13 +33,13 @@
         "modifierLayout": "row"
       },
       "locks": {
-        "x": 12,
-        "y": 146,
+        "x": 62,
+        "y": 2,
         "visible": true,
         "scale": 1
       },
       "battery": {
-        "x": 24,
+        "x": 25,
         "y": 144,
         "visible": true,
         "scale": 1.5
@@ -80,6 +69,29 @@
           "height": 16,
           "bytes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }
+      },
+      "connection": {
+        "x": 1,
+        "y": 144,
+        "visible": true,
+        "scale": 1,
+        "artwork": {
+          "width": 9,
+          "height": 15,
+          "bytes": [32, 0, 48, 0, 240, 0, 112, 0, 24, 0, 30, 0, 27, 0, 25, 128, 27, 0, 30, 0, 24, 0, 112, 0, 240, 0, 48, 0, 32, 0]
+        },
+        "link": "host"
+      },
+      "splitConnection": {
+        "x": 11,
+        "y": 144,
+        "visible": true,
+        "scale": 1,
+        "artwork": {
+          "width": 9,
+          "height": 15,
+          "bytes": [2, 0, 6, 0, 7, 128, 7, 0, 12, 0, 60, 0, 108, 0, 204, 0, 108, 0, 60, 0, 12, 0, 7, 0, 7, 128, 6, 0, 2, 0]
+        }
       }
     }
   },
@@ -88,62 +100,51 @@
     "inverted": false,
     "items": {
       "layer": {
-        "x": 28,
-        "y": 3,
+        "x": 34,
+        "y": 50,
         "visible": true,
-        "scale": 1,
+        "scale": 1.5,
         "font": "9x18"
       },
       "wpmLabel": {
-        "x": 34,
-        "y": 35,
+        "x": 12,
+        "y": 2,
         "visible": true,
         "scale": 1,
         "font": "7x13"
       },
       "wpm": {
-        "x": 34,
-        "y": 49,
+        "x": 35,
+        "y": 0,
         "visible": true,
         "scale": 1,
-        "font": "10x20"
-      },
-      "connection": {
-        "x": 57,
-        "y": 2,
-        "visible": true,
-        "scale": 1,
-        "artwork": {
-          "width": 9,
-          "height": 15,
-          "bytes": [2, 0, 6, 0, 7, 128, 7, 0, 12, 0, 60, 0, 108, 0, 204, 0, 108, 0, 60, 0, 12, 0, 7, 0, 7, 128, 6, 0, 2, 0]
-        }
+        "font": "9x18"
       },
       "modifiers": {
-        "x": 24,
-        "y": 88,
+        "x": 3,
+        "y": 122,
         "visible": true,
-        "scale": 1,
-        "modifierLayout": "grid"
+        "scale": 1.5,
+        "modifierLayout": "row"
       },
       "locks": {
-        "x": 2,
-        "y": 150,
+        "x": 62,
+        "y": 2,
         "visible": true,
         "scale": 1
       },
       "battery": {
-        "x": 39,
-        "y": 151,
+        "x": 25,
+        "y": 144,
         "visible": true,
-        "scale": 1
+        "scale": 1.5
       },
       "lastAction": {
         "x": 34,
-        "y": 102,
+        "y": 78,
         "visible": false,
         "scale": 1,
-        "font": "6x9"
+        "font": "9x18"
       },
       "custom": {
         "x": 34,
@@ -154,14 +155,37 @@
         "text": "LILY58"
       },
       "bitmap": {
-        "x": 26,
-        "y": 123,
+        "x": 11,
+        "y": 142,
         "visible": false,
         "scale": 1,
         "bitmap": {
-          "width": 16,
+          "width": 8,
           "height": 16,
-          "bytes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          "bytes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+      },
+      "connection": {
+        "x": 1,
+        "y": 144,
+        "visible": true,
+        "scale": 1,
+        "artwork": {
+          "width": 9,
+          "height": 15,
+          "bytes": [32, 0, 48, 0, 240, 0, 112, 0, 24, 0, 30, 0, 27, 0, 25, 128, 27, 0, 30, 0, 24, 0, 112, 0, 240, 0, 48, 0, 32, 0]
+        },
+        "link": "host"
+      },
+      "splitConnection": {
+        "x": 11,
+        "y": 144,
+        "visible": true,
+        "scale": 1,
+        "artwork": {
+          "width": 9,
+          "height": 15,
+          "bytes": [2, 0, 6, 0, 7, 128, 7, 0, 12, 0, 60, 0, 108, 0, 204, 0, 108, 0, 60, 0, 12, 0, 7, 0, 7, 128, 6, 0, 2, 0]
         }
       }
     }

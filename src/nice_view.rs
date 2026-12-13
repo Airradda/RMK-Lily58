@@ -27,7 +27,7 @@ use rmk::{
 #[path = "display_layout.rs"]
 pub mod display_layout;
 
-use display_layout::Layout;
+use display_layout::{Connections, Layout};
 
 pub const ACTION_PICKER: u16 = 257;
 pub const ACTION_BT_PROFILE: u16 = 258;
@@ -128,11 +128,17 @@ impl NiceView {
     }
 
     fn render_status(&mut self) {
-        let connected = if self.layout.central {
-            self.context.ble_status.state == BleState::Connected
+        let split = if self.layout.central {
+            self.context
+                .peripherals_connected
+                .iter()
+                .any(|&connected| connected)
         } else {
             self.context.central_connected
         };
+        // The right half learns the host state over the split link.
+        let host =
+            (self.layout.central || split) && self.context.ble_status.state == BleState::Connected;
         let mut action = String::<7>::new();
         match self.last_action {
             code @ 1..=256 => {
@@ -149,8 +155,12 @@ impl NiceView {
             }
             _ => {}
         }
-        self.layout
-            .draw(&mut self.frame, &self.context, connected, &action);
+        self.layout.draw(
+            &mut self.frame,
+            &self.context,
+            Connections { host, split },
+            &action,
+        );
     }
 
     async fn on_layer_change_event(&mut self, event: LayerChangeEvent) {

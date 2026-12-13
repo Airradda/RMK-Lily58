@@ -32,13 +32,23 @@ enum Kind {
     Layer(&'static MonoFont<'static>),
     WpmLabel(&'static MonoFont<'static>),
     Wpm(&'static MonoFont<'static>),
-    Connection(Option<Bitmap>),
+    Connection(Link, Option<Bitmap>),
     Modifiers(usize),
     Locks,
     Battery,
     LastAction(&'static MonoFont<'static>),
     Custom(&'static MonoFont<'static>, &'static str),
     CustomBitmap(Bitmap),
+}
+
+enum Link {
+    Host,
+    Split,
+}
+
+pub struct Connections {
+    pub host: bool,
+    pub split: bool,
 }
 
 struct Bitmap {
@@ -54,7 +64,7 @@ impl Layout {
         &self,
         target: &mut D,
         status: &RenderContext,
-        connected: bool,
+        connections: Connections,
         last_action: &str,
     ) {
         let _ = target.clear(if self.inverted { On } else { Off });
@@ -88,7 +98,11 @@ impl Layout {
                     let _ = write!(value, "{}", status.wpm);
                     centered_text(&mut part, &value, font);
                 }
-                Kind::Connection(artwork) => {
+                Kind::Connection(link, artwork) => {
+                    let connected = match link {
+                        Link::Host => connections.host,
+                        Link::Split => connections.split,
+                    };
                     let logo = artwork.as_ref().unwrap_or(&BLUETOOTH);
                     logo.draw(&mut part, !connected);
                 }

@@ -316,6 +316,7 @@
     wpmLabel: { name: "WPM label", x: 34, y: 35, font: "7x13" },
     wpm: { name: "WPM value", x: 34, y: 49, font: "10x20" },
     connection: { name: "Connection", x: 57, y: 2, w: 9, h: 21 },
+    splitConnection: { name: "Split link", x: 11, y: 144, w: 9, h: 21, hidden: true },
     modifiers: { name: "Modifiers", x: 24, y: 88 },
     locks: { name: "Lock indicators", x: 2, y: 150, w: 4, h: 10 },
     battery: { name: "Battery", x: 39, y: 151, w: 32, h: 9 },
@@ -385,6 +386,11 @@
   const clamp = (number, max) => Math.min(max, Math.max(0, Math.round(number)));
   const currentLayout = () => layouts[selection.side];
   const currentItem = () => currentLayout().items[selection.id];
+  const isConnection = id => id === "connection" || id === "splitConnection";
+  const connectionLink = (id, item, side) => id === "splitConnection" ? "split" : item.link ?? (side === "left" ? "host" : "split");
+  const elementName = (id, side) => isConnection(id)
+    ? (connectionLink(id, layouts[side].items[id], side) === "host" ? "Bluetooth" : "Split link")
+    : elements[id].name;
 
   function sizeCanvas(canvas, maxWidth, maxHeight) {
     if (!maxWidth) return;
@@ -532,8 +538,11 @@
   }
 
   function statusIcon(ctx, id, item, side, x, y, background) {
-    if (id === "connection") {
-      const connected = side === "left" ? state.hostConnected.checked : state.splitConnected.checked;
+    if (isConnection(id)) {
+      const link = connectionLink(id, item, side);
+      const connected = link === "host"
+        ? state.hostConnected.checked && (side === "left" || state.splitConnected.checked)
+        : state.splitConnected.checked;
       if (item.artwork) {
         const ink = ctx.fillStyle;
         drawBitmap(ctx, item.artwork, x, y, connected ? ink : background, connected ? background : ink);
@@ -630,6 +639,9 @@
   function render() {
     for (const [id, { row, select, toggle }] of Object.entries(layerRows)) {
       const visible = currentLayout().items[id].visible;
+      const name = elementName(id, selection.side);
+      select.textContent = name;
+      toggle.setAttribute("aria-label", "Show " + name.toLowerCase());
       row.toggleAttribute("data-hidden", !visible);
       select.setAttribute("aria-pressed", String(selection.id === id));
       toggle.checked = visible;
@@ -689,7 +701,7 @@
     const layout = currentLayout();
     const item = layout.items[id];
     root.querySelector("#lab-layers-title").textContent = (side === "left" ? "Left" : "Right") + " panel elements";
-    root.querySelector("#lab-element-title").textContent = elements[id].name;
+    root.querySelector("#lab-element-title").textContent = elementName(id, side);
     editor.x.value = item.x;
     editor.y.value = item.y;
     editor.scale.value = item.scale;
@@ -972,8 +984,9 @@
           }
           if (item.font && Object.hasOwn(fonts, imported.font)) item.font = imported.font;
           if (id === "custom" && typeof imported.text === "string") item.text = imported.text.slice(0, 24);
-          const bitmapField = id === "connection" ? "artwork" : "bitmap";
-          if ((id === "bitmap" || id === "connection") && imported[bitmapField] !== undefined) {
+          if (id === "connection" && (imported.link === "host" || imported.link === "split")) item.link = imported.link;
+          const bitmapField = isConnection(id) ? "artwork" : "bitmap";
+          if ((id === "bitmap" || isConnection(id)) && imported[bitmapField] !== undefined) {
             const bitmap = imported[bitmapField];
             if (!bitmap || !Number.isInteger(bitmap.width) || !Number.isInteger(bitmap.height)
               || bitmap.width < 1 || bitmap.width > width || bitmap.height < 1 || bitmap.height > height
