@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lily58 · Bluetooth keymap editor</title>
+  <link rel="icon" href="data:,">
+  <meta name="description" content="Read and remap a Lily58 over Bluetooth with RMK 0.9.0 and Rynk.">
+  <link rel="stylesheet" href="editor.css">
+  <script type="module" src="editor.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Lily58</h1><span class="subtitle">Keymap editor</span></div>
+      <button id="connect" class="primary" disabled>
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+          <path d="m5 6 13 12-6 4V2l6 4L5 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg><span>Connect Bluetooth</span>
+      </button>
+    </header>
+    <div class="toolbar">
+      <nav aria-label="Edit layer" id="layers"></nav>
+      <span id="source">Loading keymap</span>
+    </div>
+    <div id="board" aria-label="Lily58 keys" role="group">
+      <div class="half" id="left" role="group" aria-label="Left half"></div>
+      <div class="half" id="right" role="group" aria-label="Right half"></div>
+    </div>
+    <section aria-label="Edit selected key">
+      <div><span class="caption" id="position">Selected key</span><strong id="current"></strong></div>
+      <label><span class="caption">New binding</span>
+        <select id="choice" disabled><option value="">Choose a keycode</option></select>
+      </label>
+      <button id="save" class="primary" disabled>Save key</button>
+    </section>
+    <p id="status" role="status">Loading Rynk…</p>
+    <footer><span>RMK 0.9.0 · Rynk</span>
+      <details><summary>Connection help</summary>
+        <p>Flash the Rynk firmware on the left half. Pair RMK Lily58 in Linux, then choose its Bluetooth device in Chromium. USB can stay connected for typing.</p>
+        <p>If the device is missing, check the active Bluetooth profile and Linux HID permissions. After a firmware change the old pairing may need to be renewed.</p>
+        <p>To check persistence, save a key, disconnect, power-cycle the keyboard and reconnect here without closing the page.</p>
+      </details>
+    </footer>
+  </main>
+</body>
+</html>

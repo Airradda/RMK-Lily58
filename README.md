@@ -10,6 +10,24 @@ The GPIO order and the 58 matrix positions follow the [ZMK Lily58 shield](https:
 
 On BT, the number-row keys 1 through 5 select profiles 0 through 4. The two inner keys select profiles 0 and 1. The two thumb keys labeled BT CLR clear the active host bond. RMK also clears an individual profile's bond when you hold its profile key for five seconds. Braces and plus use shifted US-layout HID keycodes.
 
+## Bluetooth keymap editor
+
+The [Rynk editor](tools/rynk/index.html) uses the left controller to edit both halves. The normal firmware build keeps host editing disabled. Build the optional test firmware and start the local editor from the repository root.
+
+```nu
+mkdir target
+nix build path:.#rynk --out-link target/rynk
+nix run path:.#editor
+```
+
+1. Flash only `target/rynk/lily58-left.uf2` on the left half if the right already runs this project's RMK 0.9.0 firmware. A new build can reset stored bindings and Bluetooth bonds. Keep a record of changes you want to preserve.
+2. Pair **RMK Lily58** in Linux and keep it connected over Bluetooth. USB can remain plugged in for typing. The editor uses Bluetooth WebHID exclusively. Enabling Rynk in RMK also exposes the firmware's native USB configuration interface. Use the test build only with trusted hosts.
+3. Open [the local editor](http://127.0.0.1:8058) in Chromium. The initial preview comes from `keyboard.toml`. Click **Connect Bluetooth**, choose the keyboard, and wait for **Live over Bluetooth**. If it is missing, check the selected Bluetooth profile, pairing and HID permissions. Linux may still have the old service list cached after a flash.
+4. Pick a layer, click a key, choose a binding and click **Save key**. The editor writes only that position and reads it back. This updates the keyboard without changing the repository. Keep the layer keys accessible.
+5. To test persistence, change an easily restored key such as Base **RightBracket** to **F12**. Check the physical key. Allow a few seconds for the flash write, click **Disconnect**, then power-cycle the left controller (including USB power). Reconnect in the same tab. The editor compares the fresh reading with the last verified save. Restore **RightBracket** and check that Shift produces `}` on a US layout.
+
+The editor serves local files on loopback only. Stop it with Ctrl+C. The Nix build packages `rynk-wasm` 0.3.0 with the same `rmk-types` 0.4.0 used by the firmware. `nix flake check path:.` checks both firmware variants and tests the compiled client against a simulated HID device. Physical pairing and flash persistence require the keyboard.
+
 ## nice!view displays
 
 Both nice!view displays use the same status layout. The original monogram shows host Bluetooth, and the mirrored monogram next to it shows the split link. Each monogram appears when its link is connected. The right hides both monograms when the split link is down because it loses the central half's status feed. The [display driver](src/nice_view.rs) uses the standard adapter wiring with chip select on `P0_06`, MOSI on `P0_17`, and clock on `P0_20`. It keeps the panel's VCOM signal alternating during sleep. [nice!view pinout](https://nicekeyboards.com/docs/nice-view/pinout-schematic/) · [ZMK adapter wiring](https://github.com/zmkfirmware/zmk/tree/main/app/boards/shields/nice_view_adapter)

@@ -57,6 +57,7 @@
         in
         rec {
           rynkClient = import ./nix/rynk-client.nix { inherit pkgs; };
+          editor = import ./nix/editor.nix { inherit pkgs rynkClient; };
 
           shell = pkgs.mkShell {
             packages = tools;
@@ -129,10 +130,12 @@
         default = (forHost system).firmware;
         rynk = (forHost system).rynkFirmware;
         rynk-client = (forHost system).rynkClient;
+        editor = (forHost system).editor;
       });
       checks = forLinux (system: let host = forHost system; in {
         firmware = host.firmwareCheck host.firmware;
         rynk = host.firmwareCheck host.rynkFirmware;
+        editor = host.editor.tests;
       });
     };
 }

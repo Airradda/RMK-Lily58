@@ -1,0 +1,102 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #162d31;
+  background: #f3f6f4;
+  --green: #006b58;
+  --line: #ccd7d3;
+}
+* { box-sizing: border-box }
+body, h1, p { margin: 0 }
+main { width: min(1140px, 94%); margin: clamp(20px, 3.5vh, 48px) auto }
+header, header div, .toolbar, nav, footer, .primary {
+  display: flex; align-items: center; gap: 16px;
+}
+header, .toolbar, footer { justify-content: space-between }
+header { padding-bottom: 22px; border-bottom: 1px solid var(--line) }
+h1 { font-size: 32px; letter-spacing: -.05em }
+.subtitle { color: #476265; border-left: 1px solid var(--line); padding-left: 16px }
+button, select {
+  font: inherit; font-weight: 600; color: inherit; background: white;
+  border: 1px solid var(--line); border-radius: 9px; cursor: pointer;
+  min-height: 44px; padding: 8px 16px; transition: transform .14s, background .14s;
+}
+button:enabled:hover { transform: translateY(-2px) }
+button:enabled:active { transform: translateY(1px) }
+:focus-visible { outline: 3px solid #ba5410; outline-offset: 3px }
+:disabled { cursor: default; opacity: .55 }
+.primary { background: var(--green); color: white; justify-content: center; gap: 8px; border: 0 }
+.primary:enabled:hover { background: #005347 }
+.toolbar { margin: 24px 0 }
+nav { gap: 4px; border-radius: 12px; padding: 4px; background: #e3ebe7 }
+nav button { font-size: 14px; background: transparent; border: 0 }
+nav button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #1232 }
+nav small { color: #55706d; margin-right: 7px; font: 13px monospace }
+#source, .caption, footer { color: #496360; font-size: 14px }
+#source::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #899c97; margin-right: 8px }
+#source.live::before { background: #00815f }
+#board {
+  display: flex; gap: 3%; justify-content: center; padding: 3.6% 2% 4%;
+  background: #192c30; border-radius: 18px; color: #f6faf9;
+}
+.half { width: 48.5%; container-type: inline-size; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px }
+.key {
+  min-width: 0; aspect-ratio: 1.06; padding: 0; border-radius: 1.8cqw;
+  font: 600 clamp(16px, 4.1cqw, 22px)/1.1 ui-monospace, monospace;
+  border: 1px solid #587074; background: #344c50; box-shadow: 0 3px #0b1a1c;
+  translate: 0 var(--offset);
+}
+.key.long { font-size: clamp(10px, 2.65cqw, 15px) }
+.key.dim { background: #263c40; color: #acc1c0 }
+.key.layer { background: #335e5d; color: #c2f2e3 }
+.key:hover { background: #456468 }
+.key[aria-pressed=true] { color: #003e35; background: #7de9c9; border-color: #a2ffe2; box-shadow: 0 3px #26997d }
+.key:focus-visible { outline-color: #ffd37a; z-index: 1 }
+section {
+  display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 20px; align-items: end;
+  padding: 24px 0; border-bottom: 1px solid var(--line);
+}
+section > * { min-width: 0 }
+.caption { display: block; margin-bottom: 5px }
+strong { display: flex; min-height: 44px; align-items: center; overflow-wrap: anywhere; font-size: 19px }
+select { width: 100%; font-weight: 500 }
+#save { padding-inline: 30px }
+#status { padding: 16px 0; min-height: 64px }
+#status.error { color: #993314 }
+footer { align-items: baseline; padding-top: 12px }
+details { max-width: 64% }
+summary { cursor: pointer; color: var(--green); font-weight: 600; text-align: right }
+details p { margin-top: 12px }
+@media (max-width: 850px) {
+  .half { gap: 4px }
+  .key { min-height: 40px }
+  .key.long { font-size: 2.5cqw }
+}
+@media (max-width: 720px) {
+  main { width: 94%; max-width: 510px }
+  .subtitle, nav small { display: none }
+  .toolbar { flex-direction: column-reverse; align-items: start; gap: 10px; margin: 14px 0 }
+  nav { width: 100% }
+  nav button { flex: 1; padding-inline: 2px }
+  #board { flex-direction: column; gap: 30px; padding: 20px 2% 26px }
+  .half { width: 100% }
+  .key { min-height: 44px; width: 100% }
+  .key.long { font-size: clamp(9px, 2.6cqw, 14px) }
+  section { grid-template-columns: 1fr auto; gap: 10px; padding: 16px 0 }
+  section div { grid-column: 1 / -1 }
+  strong { min-height: 24px }
+  #save, #connect { padding-inline: 12px }
+  h1 { font-size: 25px }
+  header { gap: 4px; padding-bottom: 12px }
+  footer { flex-direction: column-reverse }
+  details { max-width: 100% }
+  summary { text-align: left }
+}
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none }
+  button:enabled:hover, button:enabled:active { transform: none }
+}
+@media (max-width: 365px) {
+  #connect { font-size: 14px; padding-inline: 8px }
+  section { grid-template-columns: 1fr }
+}
