@@ -6,7 +6,7 @@ The GPIO order and the 58 matrix positions follow the [ZMK Lily58 shield](https:
 
 ## Keymap
 
-[`keyboard.toml`](keyboard.toml) ports the Base, Lower, Raise, and BT layers from [`lily58_keymap.yaml`](lily58_keymap.yaml). The YAML describes a drawing, so the port treats Lower and Raise as momentary layers. Hold both thumb keys to reach BT. The Lower drawing labels the Space position as held Enter, which the port maps to Enter while Lower is active.
+[`keyboard.toml`](keyboard.toml) ports the Base, Lower, Raise, and BT layers from [`lily58_keymap.yaml`](lily58_keymap.yaml). The YAML describes a drawing, so the port treats Lower and Raise as momentary layers. Hold both thumb keys to reach BT. The Lower drawing labels the Space position as held Enter, which the port maps to Enter while Lower is active. On Base, the two inner keys type `[` and `]`, or `{` and `}` with Shift on a US layout.
 
 On BT, the number-row keys 1 through 5 select profiles 0 through 4. The two inner keys select profiles 0 and 1. The two thumb keys labeled BT CLR clear the active host bond. RMK also clears an individual profile's bond when you hold its profile key for five seconds. Braces and plus use shifted US-layout HID keycodes.
 
