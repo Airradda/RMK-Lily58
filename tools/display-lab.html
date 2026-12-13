@@ -264,7 +264,7 @@
           <div class="lab-buttons">
             <button type="button" id="lab-glance">Apply glance preset</button>
             <button type="button" id="lab-copy">Copy layout to right</button>
-            <button type="button" id="lab-reset">Restore firmware layout</button>
+            <button type="button" id="lab-reset">Restore starter layout</button>
           </div>
         </details>
       </form>
@@ -325,7 +325,7 @@
   };
   const rowBytes = width => Math.ceil(width / 8);
   const blankBitmap = (width, height) => ({ width, height, bytes: Array(rowBytes(width) * height).fill(0) });
-  const firmwareLayout = () => ({
+  const starterLayout = () => ({
     rotated: false,
     inverted: false,
     items: Object.fromEntries(Object.entries(elements).map(([id, element]) => [
@@ -341,7 +341,7 @@
       },
     ])),
   });
-  let layouts = { left: firmwareLayout(), right: firmwareLayout() };
+  let layouts = { left: starterLayout(), right: starterLayout() };
   let mode = "layout";
   const selection = { side: "left", id: "layer" };
   let drag = null;
@@ -534,6 +534,12 @@
   function statusIcon(ctx, id, item, side, x, y, background) {
     if (id === "connection") {
       const connected = side === "left" ? state.hostConnected.checked : state.splitConnected.checked;
+      if (item.artwork) {
+        const ink = ctx.fillStyle;
+        drawBitmap(ctx, item.artwork, x, y, connected ? ink : background, connected ? background : ink);
+        ctx.fillStyle = ink;
+        return;
+      }
       drawRows(ctx, ["..#####..", ".##..###.", "###...###", "###.#..##", "#...##..#",
         "##..#..##", "###...###", "###...###", "##..#..##", "#...##..#", "###.#..##",
         "###...###", ".##..###.", "..#####.."], x, y);
@@ -575,6 +581,7 @@
   }
 
   function nativeSize(id, item) {
+    if (item.artwork) return { w: item.artwork.width, h: item.artwork.height };
     if (item.bitmap) return { w: item.bitmap.width, h: item.bitmap.height };
     if (id === "modifiers") return modifierLayouts[item.modifierLayout];
     if (!item.font) return elements[id];
@@ -929,7 +936,7 @@
     render();
   });
   root.querySelector("#lab-reset").addEventListener("click", () => {
-    layouts[selection.side] = firmwareLayout();
+    layouts[selection.side] = starterLayout();
     syncEditor();
     render();
   });
@@ -949,7 +956,7 @@
       for (const side of sides) {
         const saved = snapshot[side];
         if (!saved?.items) throw new Error("The layout is missing the " + side + " panel.");
-        const panel = firmwareLayout();
+        const panel = starterLayout();
         panel.rotated = saved.rotated === true;
         panel.inverted = saved.inverted === true;
         for (const [id, item] of Object.entries(panel.items)) {
@@ -965,15 +972,16 @@
           }
           if (item.font && Object.hasOwn(fonts, imported.font)) item.font = imported.font;
           if (id === "custom" && typeof imported.text === "string") item.text = imported.text.slice(0, 24);
-          if (id === "bitmap" && imported.bitmap !== undefined) {
-            const bitmap = imported.bitmap;
+          const bitmapField = id === "connection" ? "artwork" : "bitmap";
+          if ((id === "bitmap" || id === "connection") && imported[bitmapField] !== undefined) {
+            const bitmap = imported[bitmapField];
             if (!bitmap || !Number.isInteger(bitmap.width) || !Number.isInteger(bitmap.height)
               || bitmap.width < 1 || bitmap.width > width || bitmap.height < 1 || bitmap.height > height
               || !Array.isArray(bitmap.bytes) || bitmap.bytes.length !== rowBytes(bitmap.width) * bitmap.height
               || !bitmap.bytes.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) {
               throw new Error("Invalid bitmap on the " + side + " panel.");
             }
-            item.bitmap = bitmap;
+            item[bitmapField] = bitmap;
           }
         }
         next[side] = panel;

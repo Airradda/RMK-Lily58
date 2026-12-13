@@ -2036,6 +2036,7 @@ dependencies = [
  "nrf-sdc",
  "panic-probe",
  "rmk",
+ "serde_json",
  "static_cell",
 ]
 

@@ -24,6 +24,9 @@ defmt-rtt = "1"
 panic-probe = { version = "1", features = ["print-defmt"] }
 static_cell = "2"
 
+[build-dependencies]
+serde_json = "1"
+
 [profile.release]
 codegen-units = 1
 debug = true

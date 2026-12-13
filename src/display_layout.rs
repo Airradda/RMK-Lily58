@@ -1,0 +1,299 @@
+use core::fmt::Write as _;
+
+use embedded_graphics::{
+    mono_font::{MonoFont, MonoTextStyle, ascii::FONT_6X9},
+    pixelcolor::BinaryColor::{self, Off, On},
+    prelude::*,
+    primitives::Rectangle,
+    text::{Baseline, Text},
+};
+use rmk::{display::RenderContext, heapless::String, types::battery::BatteryStatus};
+
+const SIZE: Size = Size::new(68, 160);
+
+#[derive(Clone, Copy)]
+pub struct Layout {
+    pub central: bool,
+    rotated: bool,
+    inverted: bool,
+    items: &'static [Element],
+}
+
+struct Element {
+    x: i32,
+    y: i32,
+    scale: i32, // Half-pixel units. 3 is 1.5×.
+    kind: Kind,
+}
+
+// The layout file decides which of these elements each firmware uses.
+#[allow(dead_code)]
+enum Kind {
+    Layer(&'static MonoFont<'static>),
+    WpmLabel(&'static MonoFont<'static>),
+    Wpm(&'static MonoFont<'static>),
+    Connection(Option<Bitmap>),
+    Modifiers(usize),
+    Locks,
+    Battery,
+    LastAction(&'static MonoFont<'static>),
+    Custom(&'static MonoFont<'static>, &'static str),
+    CustomBitmap(Bitmap),
+}
+
+struct Bitmap {
+    width: i32,
+    height: i32,
+    bytes: &'static [u8],
+}
+
+include!(concat!(env!("OUT_DIR"), "/display_layout.rs"));
+
+impl Layout {
+    pub fn draw<D: DrawTarget<Color = BinaryColor>>(
+        &self,
+        target: &mut D,
+        status: &RenderContext,
+        connected: bool,
+        last_action: &str,
+    ) {
+        let _ = target.clear(if self.inverted { On } else { Off });
+        if status.sleeping {
+            return;
+        }
+
+        for item in self.items {
+            let mut part = ElementTarget {
+                target,
+                origin: Point::new(item.x, item.y),
+                scale: item.scale,
+                rotated: self.rotated,
+                inverted: self.inverted,
+            };
+
+            match &item.kind {
+                Kind::Layer(font) => {
+                    let layer = match status.layer {
+                        0 => "BASE",
+                        1 => "LOWER",
+                        2 => "RAISE",
+                        3 => "BT",
+                        _ => "LAYER",
+                    };
+                    centered_text(&mut part, layer, font);
+                }
+                Kind::WpmLabel(font) => centered_text(&mut part, "WPM", font),
+                Kind::Wpm(font) => {
+                    let mut value = String::<5>::new();
+                    let _ = write!(value, "{}", status.wpm);
+                    centered_text(&mut part, &value, font);
+                }
+                Kind::Connection(artwork) => {
+                    let logo = artwork.as_ref().unwrap_or(&BLUETOOTH);
+                    logo.draw(&mut part, !connected);
+                }
+                Kind::Modifiers(columns) => modifiers(&mut part, status, *columns),
+                Kind::Locks => {
+                    for (active, y) in [(status.caps_lock, 0), (status.num_lock, 6)] {
+                        if active {
+                            rect(&mut part, 1, y, 2, 4, On);
+                            rect(&mut part, 0, y + 1, 4, 2, On);
+                        }
+                    }
+                }
+                Kind::Battery => {
+                    // The editor keeps the original battery anchor three pixels into its bounds.
+                    part.origin.x -= scaled(3, part.scale);
+                    battery(&mut part, status);
+                }
+                Kind::LastAction(font) => centered_text(&mut part, last_action, font),
+                Kind::Custom(font, text) => centered_text(&mut part, text, font),
+                Kind::CustomBitmap(bitmap) => bitmap.draw(&mut part, false),
+            }
+        }
+    }
+}
+
+const BLUETOOTH: Bitmap = Bitmap {
+    width: 9,
+    height: 14,
+    bytes: &[
+        0x3e, 0, 0x67, 0, 0xe3, 0x80, 0xe9, 0x80, 0x8c, 0x80, 0xc9, 0x80, 0xe3, 0x80, 0xe3, 0x80,
+        0xc9, 0x80, 0x8c, 0x80, 0xe9, 0x80, 0xe3, 0x80, 0x67, 0, 0x3e, 0,
+    ],
+};
+
+impl Bitmap {
+    fn draw<D: DrawTarget<Color = BinaryColor>>(&self, target: &mut D, reverse: bool) {
+        let stride = (self.width as usize).div_ceil(8);
+        let _ = target.draw_iter((0..self.height).flat_map(|y| {
+            (0..self.width).map(move |x| {
+                let byte = self.bytes[y as usize * stride + x as usize / 8];
+                let ink = byte & (0x80 >> (x % 8)) != 0;
+                Pixel(Point::new(x, y), if ink ^ reverse { On } else { Off })
+            })
+        }));
+    }
+}
+
+fn centered_text<D: DrawTarget<Color = BinaryColor>>(
+    target: &mut ElementTarget<'_, D>,
+    text: &str,
+    font: &MonoFont<'_>,
+) {
+    let length = text.chars().count() as i32;
+    target.origin.x -= scaled(font.character_size.width as i32 * length, target.scale) / 2;
+    let _ = Text::with_baseline(
+        text,
+        Point::zero(),
+        MonoTextStyle::new(font, On),
+        Baseline::Top,
+    )
+    .draw(target);
+}
+
+fn rect<D: DrawTarget<Color = BinaryColor>>(
+    target: &mut D,
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    color: BinaryColor,
+) {
+    let _ = target.fill_solid(&Rectangle::new(Point::new(x, y), Size::new(w, h)), color);
+}
+
+fn modifiers<D: DrawTarget<Color = BinaryColor>>(
+    target: &mut D,
+    status: &RenderContext,
+    columns: usize,
+) {
+    let m = status.modifiers;
+    // Glyph bitmaps from RMK's display renderer.
+    let icons = [
+        (
+            [0x18, 0x3c, 0x7e, 0x18, 0x18, 0x18, 0x18, 0],
+            m.left_shift() || m.right_shift(),
+        ),
+        (
+            [0, 0x18, 0x3c, 0x66, 0xc3, 0, 0, 0],
+            m.left_ctrl() || m.right_ctrl(),
+        ),
+        (
+            [0x18, 0x24, 0x42, 0x7e, 0x42, 0x42, 0, 0],
+            m.left_alt() || m.right_alt(),
+        ),
+        (
+            [0, 0x6c, 0x6c, 0, 0x6c, 0x6c, 0, 0],
+            m.left_gui() || m.right_gui(),
+        ),
+    ];
+    for (index, (rows, active)) in icons.into_iter().enumerate() {
+        let x = (index % columns * 11) as i32;
+        let y = (index / columns * 20) as i32;
+        let _ = target.draw_iter(rows.into_iter().enumerate().flat_map(|(dy, row)| {
+            (0..8)
+                .filter(move |dx| row & (0x80 >> dx) != 0)
+                .map(move |dx| Pixel(Point::new(x + dx, y + dy as i32), On))
+        }));
+        if active {
+            rect(target, x, y + 9, 8, 1, On);
+        }
+    }
+}
+
+fn battery<D: DrawTarget<Color = BinaryColor>>(target: &mut D, status: &RenderContext) {
+    let mut label = String::<4>::new();
+    let bars = match status.battery.0 {
+        BatteryStatus::Available {
+            level: Some(level),
+            charge_state,
+        } => {
+            let level = level.min(100);
+            let charging = matches!(charge_state, rmk::types::battery::ChargeState::Charging);
+            let _ = write!(
+                label,
+                "{level}%{}",
+                if charging && level < 100 { "+" } else { "" }
+            );
+            (level as u32 * 6).div_ceil(100)
+        }
+        BatteryStatus::Available {
+            level: None,
+            charge_state,
+        } => {
+            let label_text = if matches!(charge_state, rmk::types::battery::ChargeState::Charging) {
+                "CHG"
+            } else {
+                "FULL"
+            };
+            let _ = label.push_str(label_text);
+            6
+        }
+        BatteryStatus::Unavailable => {
+            let _ = label.push_str("N/A");
+            0
+        }
+    };
+    let _ = Text::with_baseline(
+        &label,
+        Point::new(24 - label.len() as i32 * 6, 1),
+        MonoTextStyle::new(&FONT_6X9, On),
+        Baseline::Top,
+    )
+    .draw(target);
+    rect(target, 28, 0, 3, 1, On);
+    rect(target, 27, 1, 5, 8, On);
+    rect(target, 28, 2, 3, 6 - bars, Off);
+}
+
+fn scaled(value: i32, scale: i32) -> i32 {
+    (value * scale + 1) / 2
+}
+
+struct ElementTarget<'a, D> {
+    target: &'a mut D,
+    origin: Point,
+    scale: i32,
+    rotated: bool,
+    inverted: bool,
+}
+
+impl<D: DrawTarget<Color = BinaryColor>> Dimensions for ElementTarget<'_, D> {
+    fn bounding_box(&self) -> Rectangle {
+        Rectangle::new(Point::zero(), SIZE)
+    }
+}
+
+impl<D: DrawTarget<Color = BinaryColor>> DrawTarget for ElementTarget<'_, D> {
+    type Color = BinaryColor;
+    type Error = D::Error;
+
+    fn draw_iter<I: IntoIterator<Item = Pixel<BinaryColor>>>(
+        &mut self,
+        pixels: I,
+    ) -> Result<(), D::Error> {
+        self.target
+            .draw_iter(pixels.into_iter().flat_map(|Pixel(p, color)| {
+                let color = if (color == On) ^ self.inverted {
+                    On
+                } else {
+                    Off
+                };
+                let origin = self.origin;
+                let rotated = self.rotated;
+                let scale = self.scale;
+                (scaled(p.y, scale)..scaled(p.y + 1, scale)).flat_map(move |y| {
+                    (scaled(p.x, scale)..scaled(p.x + 1, scale)).map(move |x| {
+                        let point = origin + Point::new(x, y);
+                        let point = if rotated {
+                            Point::new(67 - point.x, 159 - point.y)
+                        } else {
+                            point
+                        };
+                        Pixel(point, color)
+                    })
+                })
+            }))
+    }
+}

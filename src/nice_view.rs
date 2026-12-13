@@ -1,4 +1,8 @@
-use core::{convert::Infallible, fmt::Write as _};
+use core::{
+    convert::Infallible,
+    fmt::Write as _,
+    sync::atomic::{AtomicU16, Ordering},
+};
 
 use embassy_nrf::{
     Peri, bind_interrupts,
@@ -7,18 +11,9 @@ use embassy_nrf::{
     spim::{self, Spim},
 };
 use embassy_time::Timer;
-use embedded_graphics::{
-    mono_font::{
-        MonoTextStyle,
-        ascii::{FONT_7X13_BOLD, FONT_9X18_BOLD, FONT_10X20},
-    },
-    pixelcolor::BinaryColor,
-    prelude::*,
-    primitives::Rectangle,
-    text::{Alignment, Baseline, Text, TextStyleBuilder},
-};
+use embedded_graphics::{pixelcolor::BinaryColor, prelude::*};
 use rmk::{
-    display::{DisplayRenderer, OledRenderer, RenderContext},
+    display::RenderContext,
     event::{
         BatteryStatusEvent, CentralConnectedEvent, ConnectionStatusChangeEvent, LayerChangeEvent,
         LedIndicatorEvent, ModifierEvent, PeripheralBatteryEvent, PeripheralConnectedEvent,
@@ -26,7 +21,17 @@ use rmk::{
     },
     heapless::String,
     macros::processor,
+    types::ble::BleState,
 };
+
+#[path = "display_layout.rs"]
+pub mod display_layout;
+
+use display_layout::Layout;
+
+pub const ACTION_PICKER: u16 = 257;
+pub const ACTION_BT_PROFILE: u16 = 258;
+pub const ACTION_BT_CLEAR: u16 = 263;
 
 const PANEL_WIDTH: usize = 160;
 const PANEL_HEIGHT: usize = 68;
@@ -51,7 +56,9 @@ pub struct NiceView {
     cs: Output<'static>,
     _power: Output<'static>,
     frame: Frame,
-    renderer: OledRenderer,
+    layout: Layout,
+    action_source: Option<&'static AtomicU16>,
+    last_action: u16,
     context: RenderContext,
     dirty: bool,
     vcom: u8,
@@ -64,6 +71,8 @@ impl NiceView {
         mosi: Peri<'static, P0_17>,
         cs: Peri<'static, P0_06>,
         power: Peri<'static, P0_13>,
+        layout: Layout,
+        action_source: Option<&'static AtomicU16>,
     ) -> Self {
         let cs = Output::new(cs, Level::Low, OutputDrive::Standard);
         // The nice!nano v2 enables the external VCC rail when P0.13 is high.
@@ -78,7 +87,9 @@ impl NiceView {
             _power: power,
             spi: Spim::new_txonly(spi, DisplayIrqs, sck, mosi, config),
             frame: Frame::new(),
-            renderer: OledRenderer::default(),
+            layout,
+            action_source,
+            last_action: 0,
             context: RenderContext::default(),
             dirty: true,
             vcom: 0,
@@ -86,6 +97,12 @@ impl NiceView {
     }
 
     async fn poll(&mut self) {
+        if let Some(source) = self.action_source {
+            let action = source.load(Ordering::Relaxed);
+            self.dirty |= action != self.last_action;
+            self.last_action = action;
+        }
+
         // Invert the panel drive even while the keyboard is idle or asleep.
         self.vcom ^= VCOM;
         let vcom_command = [self.vcom, 0];
@@ -111,55 +128,29 @@ impl NiceView {
     }
 
     fn render_status(&mut self) {
-        self.renderer.render(&self.context, &mut self.frame);
-        if self.context.sleeping {
-            return;
-        }
-
-        // Replace RMK's two small readouts, keeping the connection icon and lower status area.
-        let _ = self.frame.fill_solid(
-            &Rectangle::new(Point::zero(), Size::new(56, 24)),
-            BinaryColor::Off,
-        );
-        let _ = self.frame.fill_solid(
-            &Rectangle::new(Point::new(0, 24), Size::new(PANEL_HEIGHT as u32, 56)),
-            BinaryColor::Off,
-        );
-
-        let layer = match self.context.layer {
-            0 => "BASE",
-            1 => "LOWER",
-            2 => "RAISE",
-            3 => "BT",
-            _ => "LAYER",
+        let connected = if self.layout.central {
+            self.context.ble_status.state == BleState::Connected
+        } else {
+            self.context.central_connected
         };
-        let mut wpm = String::<5>::new();
-        let _ = write!(wpm, "{}", self.context.wpm);
-        let centered = TextStyleBuilder::new()
-            .alignment(Alignment::Center)
-            .baseline(Baseline::Top)
-            .build();
-        let _ = Text::with_text_style(
-            layer,
-            Point::new(28, 3),
-            MonoTextStyle::new(&FONT_9X18_BOLD, BinaryColor::On),
-            centered,
-        )
-        .draw(&mut self.frame);
-        let _ = Text::with_text_style(
-            "WPM",
-            Point::new(34, 35),
-            MonoTextStyle::new(&FONT_7X13_BOLD, BinaryColor::On),
-            centered,
-        )
-        .draw(&mut self.frame);
-        let _ = Text::with_text_style(
-            &wpm,
-            Point::new(34, 49),
-            MonoTextStyle::new(&FONT_10X20, BinaryColor::On),
-            centered,
-        )
-        .draw(&mut self.frame);
+        let mut action = String::<7>::new();
+        match self.last_action {
+            code @ 1..=256 => {
+                let _ = write!(action, "MAC {}", code - 1);
+            }
+            ACTION_PICKER => {
+                let _ = action.push_str("C+G+SP");
+            }
+            code @ ACTION_BT_PROFILE..ACTION_BT_CLEAR => {
+                let _ = write!(action, "BT {}", code - ACTION_BT_PROFILE);
+            }
+            ACTION_BT_CLEAR => {
+                let _ = action.push_str("BT CLR");
+            }
+            _ => {}
+        }
+        self.layout
+            .draw(&mut self.frame, &self.context, connected, &action);
     }
 
     async fn on_layer_change_event(&mut self, event: LayerChangeEvent) {
