@@ -302,7 +302,7 @@
   const height = 160;
   const sides = ["left", "right"];
   const scales = [1, 1.5, 2, 3, 4];
-  const modifierLayouts = { grid: { w: 19, h: 30, columns: 2 }, row: { w: 41, h: 10, columns: 4 } };
+  const modifierLayouts = { grid: { w: 19, h: 30.5, columns: 2 }, row: { w: 41, h: 10.5, columns: 4 } };
 
   // Public-domain X.Org bitmaps, in the ASCII atlas layout from embedded-graphics 0.8.1.
   // Each row of the atlas contains 16 glyphs, stored most-significant bit first.
@@ -551,6 +551,31 @@
     });
   }
 
+  function drawModifiers(ctx, item, x, y) {
+    const modifiers = [
+      ["shift", [0x18, 0x3c, 0x7e, 0x18, 0x18, 0x18, 0x18, 0]],
+      ["ctrl", [0, 0x18, 0x3c, 0x66, 0xc3, 0, 0, 0]],
+      ["alt", [0x18, 0x24, 0x42, 0x7e, 0x42, 0x42, 0, 0]],
+      ["gui", [0, 0x6c, 0x6c, 0, 0x6c, 0x6c, 0, 0]],
+    ];
+    // Round each edge to a panel pixel, as the firmware does.
+    const scaled = value => Math.round(value * item.scale);
+    const fill = (left, top, w, h) => {
+      ctx.fillRect(x + scaled(left), y + scaled(top), scaled(left + w) - scaled(left), scaled(top + h) - scaled(top));
+    };
+    const { columns } = modifierLayouts[item.modifierLayout];
+    modifiers.forEach(([key, rows], i) => {
+      const left = i % columns * 11;
+      const top = Math.floor(i / columns) * 20;
+      rows.forEach((row, dy) => {
+        for (let dx = 0; dx < 8; dx++) {
+          if (row & (0x80 >> dx)) fill(left + dx, top + dy, 1, 1);
+        }
+      });
+      if (state[key].checked) fill(left, top + 9, 8, 1.5);
+    });
+  }
+
   function statusIcon(ctx, id, item, side, x, y, background) {
     if (isConnection(id)) {
       const link = connectionLink(id, item, side);
@@ -566,24 +591,6 @@
         "##..#..##", "###...###", "###...###", "##..#..##", "#...##..#", "###.#..##",
         "###...###", ".##..###.", "..#####.."], x, y);
       drawRows(ctx, ["....#", "...#.", "#..#.", ".##..", "..#.."], x + 2, y + 16);
-    } else if (id === "modifiers") {
-      const modifiers = [
-        ["shift", [0x18, 0x3c, 0x7e, 0x18, 0x18, 0x18, 0x18, 0]],
-        ["ctrl", [0, 0x18, 0x3c, 0x66, 0xc3, 0, 0, 0]],
-        ["alt", [0x18, 0x24, 0x42, 0x7e, 0x42, 0x42, 0, 0]],
-        ["gui", [0, 0x6c, 0x6c, 0, 0x6c, 0x6c, 0, 0]],
-      ];
-      const { columns } = modifierLayouts[item.modifierLayout];
-      modifiers.forEach(([key, rows], i) => {
-        const left = x + i % columns * 11;
-        const top = y + Math.floor(i / columns) * 20;
-        rows.forEach((row, dy) => {
-          for (let dx = 0; dx < 8; dx++) {
-            if (row & (0x80 >> dx)) ctx.fillRect(left + dx, top + dy, 1, 1);
-          }
-        });
-        if (state[key].checked) ctx.fillRect(left, top + 9, 8, 1);
-      });
     } else if (id === "locks") {
       if (state.caps.checked) drawRows(ctx, [".##.", "####", "####", ".##."], x, y);
       if (item.showNumLock !== false && state.num.checked) drawRows(ctx, [".##.", "####", "####", ".##."], x, y + 6);
@@ -637,6 +644,10 @@
   function drawElement(ctx, id, item, side, ink, background) {
     const box = bounds(id, item);
     const font = item.font && textFont(id, item);
+    if (id === "modifiers") {
+      drawModifiers(ctx, item, box.x, box.y);
+      return;
+    }
     if (item.bitmap) {
       drawBitmap(ctx, bitmapAtScale(item, box), box.x, box.y, ink, background);
       return;

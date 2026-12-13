@@ -207,7 +207,7 @@ fn rect<D: DrawTarget<Color = BinaryColor>>(
 }
 
 fn modifiers<D: DrawTarget<Color = BinaryColor>>(
-    target: &mut D,
+    target: &mut ElementTarget<'_, D>,
     status: &RenderContext,
     columns: usize,
 ) {
@@ -240,7 +240,25 @@ fn modifiers<D: DrawTarget<Color = BinaryColor>>(
                 .map(move |dx| Pixel(Point::new(x + dx, y + dy as i32), On))
         }));
         if active {
-            rect(target, x, y + 9, 8, 1, On);
+            let scale = target.scale;
+            let left = scaled(x, scale);
+            let right = scaled(x + 8, scale);
+            let top = scaled(y + 9, scale);
+            // End the underline 1.5 design pixels below its top.
+            let bottom = ((2 * (y + 9) + 3) * scale + 2) / 4;
+            let mut panel = ElementTarget {
+                target: &mut *target.target,
+                scale: 2,
+                ..*target
+            };
+            rect(
+                &mut panel,
+                left,
+                top,
+                (right - left) as u32,
+                (bottom - top) as u32,
+                On,
+            );
         }
     }
 }
