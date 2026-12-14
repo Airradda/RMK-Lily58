@@ -29,10 +29,17 @@
     </div>
     <section aria-label="Edit selected key">
       <div><span class="caption" id="position">Selected key</span><strong id="current"></strong></div>
-      <label><span class="caption">New binding</span>
-        <select id="choice" disabled><option value="">Choose a keycode</option></select>
-      </label>
-      <button id="save" class="primary" disabled>Save key</button>
+      <div>
+        <label class="caption" for="choice">New binding</label>
+        <div class="actions">
+          <select id="choice" disabled><option value="">Choose a keycode</option></select>
+          <button id="undo" disabled title="Undo the pending edit on this key">Undo</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="discard" disabled>Discard all</button>
+        <button id="save" class="primary" disabled>Apply changes</button>
+      </div>
     </section>
     <p id="status" role="status">Loading Rynk…</p>
     <footer><span>RMK 0.9.0 · Rynk</span>
@@ -40,7 +47,9 @@
         <p>Flash the Rynk firmware on the left half. Pair RMK Lily58 in Linux, then choose it in the Web Bluetooth picker. USB can stay connected for typing.</p>
         <p>On Linux, run <code>nix run path:.#editor -- --open</code> from the project to enable Web Bluetooth in a separate browser profile.</p>
         <p>If the keyboard is missing, check the active Bluetooth profile. After a firmware change Linux may need a fresh pairing to discover Rynk.</p>
-        <p>To check persistence, save a key, disconnect, power-cycle the keyboard and reconnect here without closing the page.</p>
+        <p>Choose bindings across layers, then apply them together. Undo removes the selected edit. Discard all clears every pending edit.</p>
+        <p>If an update is interrupted, reconnect in this tab to check which edits reached the keyboard. Pending edits stay in this tab until you close or reload it.</p>
+        <p>To check persistence, apply the changes, disconnect, power-cycle the keyboard and reconnect here without closing the page.</p>
       </details>
     </footer>
   </main>

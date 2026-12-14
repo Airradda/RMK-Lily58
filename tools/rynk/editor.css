@@ -32,6 +32,10 @@ nav { gap: 4px; border-radius: 12px; padding: 4px; background: #e3ebe7 }
 nav button { font-size: 14px; background: transparent; border: 0 }
 nav button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #1232 }
 nav small { color: #55706d; margin-right: 7px; font: 13px monospace }
+.count:not(:empty) {
+  display: inline-block; margin-left: 5px; padding: 0 5px;
+  background: #ffe2a2; color: #623e00; border-radius: 6px; font-size: 12px;
+}
 #source, .caption, footer { color: #496360; font-size: 14px }
 #source::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #899c97; margin-right: 8px }
 #source.live::before { background: #00815f }
@@ -52,6 +56,12 @@ nav small { color: #55706d; margin-right: 7px; font: 13px monospace }
 .key:hover { background: #456468 }
 .key[aria-pressed=true] { color: #003e35; background: #7de9c9; border-color: #a2ffe2; box-shadow: 0 3px #26997d }
 .key:focus-visible { outline-color: #ffd37a; z-index: 1 }
+.key.pending { position: relative; border-color: #ffd37a }
+.key.pending::after {
+  content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
+  background: #ffd37a; border-radius: 50%; box-shadow: 0 0 0 1px #624200;
+}
+.key.conflict::after { content: "!"; background: #ffae95; color: #451900; width: 15px; height: 15px; font: bold 13px/15px system-ui }
 section {
   display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 20px; align-items: end;
   padding: 24px 0; border-bottom: 1px solid var(--line);
@@ -59,8 +69,9 @@ section {
 section > * { min-width: 0 }
 .caption { display: block; margin-bottom: 5px }
 strong { display: flex; min-height: 44px; align-items: center; overflow-wrap: anywhere; font-size: 19px }
-select { width: 100%; font-weight: 500 }
-#save { padding-inline: 30px }
+.actions { display: flex; gap: 8px }
+.actions button { white-space: nowrap }
+select { width: 100%; min-width: 0; font-weight: 500 }
 #status { padding: 16px 0; min-height: 64px }
 #status.error { color: #993314 }
 footer { align-items: baseline; padding-top: 12px }
@@ -68,6 +79,8 @@ details { max-width: 64% }
 summary { cursor: pointer; color: var(--green); font-weight: 600; text-align: right }
 details p { margin-top: 12px }
 @media (max-width: 850px) {
+  section { grid-template-columns: 1fr 1.4fr; gap: 12px }
+  section > .actions { grid-column: 1 / -1; justify-content: end; flex-wrap: wrap }
   .half { gap: 4px }
   .key { min-height: 40px }
   .key.long { font-size: 2.5cqw }
@@ -82,8 +95,7 @@ details p { margin-top: 12px }
   .half { width: 100% }
   .key { min-height: 44px; width: 100% }
   .key.long { font-size: clamp(9px, 2.6cqw, 14px) }
-  section { grid-template-columns: 1fr auto; gap: 10px; padding: 16px 0 }
-  section div { grid-column: 1 / -1 }
+  section { grid-template-columns: 1fr; gap: 10px; padding: 16px 0 }
   strong { min-height: 24px }
   #save, #connect { padding-inline: 12px }
   h1 { font-size: 25px }
@@ -98,5 +110,6 @@ details p { margin-top: 12px }
 }
 @media (max-width: 365px) {
   #connect { font-size: 14px; padding-inline: 8px }
-  section { grid-template-columns: 1fr }
+  nav button { padding-inline: 1px }
+  .actions button { padding-inline: 8px }
 }

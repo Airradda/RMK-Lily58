@@ -36,8 +36,10 @@ nix run path:.#editor -- --open
 The launcher serves the editor on a free loopback port and opens Helium, Chromium or Google Chrome in a dedicated profile with `--enable-features=WebBluetooth`. Your regular browser can stay open. To use an existing browser with Web Bluetooth enabled, run `nix run path:.#editor` and open [the local editor](http://127.0.0.1:8058). Stop the server with Ctrl+C.
 
 1. The initial preview comes from `keyboard.toml`. Click **Connect Bluetooth**, choose **RMK Lily58**, and wait for **Live over Bluetooth**.
-2. Pick a layer and a key, choose a binding and click **Save key**. The editor checks the current binding, writes only that position, then reads it back. This leaves the repository unchanged. Keep the layer and Bluetooth controls accessible.
-3. To check persistence, temporarily change a transparent BT key to **F12**. Allow a few seconds for the flash write, click **Disconnect** and power-cycle the left controller, including USB power. Reconnect in the same tab to compare the fresh reading with the last verified save. Restore **Transparent** and check the confirmation.
+2. Choose a key and a new binding. Repeat on either half or any layer. Dots mark pending keys and each layer shows its count. **Undo** clears the selected edit. **Discard all** clears every pending edit.
+3. Click **Apply changes** once. The editor checks the original bindings, groups consecutive edits into bulk writes, then reads the changed keys back. Unedited positions stay untouched. Keep the layer and Bluetooth controls accessible.
+4. If a batch is interrupted, some changes may already be on the keyboard. Reconnect in the same tab. The editor removes confirmed edits and flags conflicts for review. Pending edits are lost if you close or reload the tab. Applying changes leaves the repository unchanged.
+5. To check persistence, temporarily change a transparent BT key to **F12** and apply it. Allow a few seconds for the flash write, click **Disconnect** and power-cycle the left controller, including USB power. Reconnect in the same tab to compare the fresh reading with the last verified save. Restore **Transparent** and apply again.
 
 The Nix build packages `rynk-wasm` 0.3.0 with the same `rmk-types` 0.4.0 used by the firmware. `nix flake check path:.` checks both firmware variants and tests the compiled client against a simulated GATT peripheral. Physical pairing and flash persistence require the keyboard.
 

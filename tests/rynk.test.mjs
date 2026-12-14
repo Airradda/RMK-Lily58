@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { connect, initSync } from "./pkg/rynk_wasm.js";
 import { bluetoothLink, filters, timed } from "./bluetooth.mjs";
-import { binding, describe, indexOf, positions, preview, readKeyboard, saveKey } from "./keyboard.mjs";
+import { binding, describe, indexOf, positions, preview, readKeyboard, saveChanges, stage } from "./keyboard.mjs";
 
 initSync({ module: readFileSync(new URL("./pkg/rynk_wasm_bg.wasm", import.meta.url)) });
 const config = JSON.parse(readFileSync(new URL("./layout.json", import.meta.url)));
@@ -96,6 +96,15 @@ class Keyboard extends EventTarget {
         payload = [page.length, ...page.flat()];
         break;
       }
+      case 0x108: {
+        const [count, ...bytes] = action;
+        // These batch fixtures use four-byte single HID actions.
+        assert.equal(bytes.length, count * 4);
+        this.writes.push([layer, row, col, count]);
+        for (let i = 0; i < count; i++) this.matrix[pos + i] = bytes.slice(i * 4, i * 4 + 4);
+        payload = [];
+        break;
+      }
       case 0x101: payload = this.matrix[pos]; break;
       case 0x102:
         this.writes.push([layer, row, col, action]);
@@ -112,6 +121,12 @@ class Keyboard extends EventTarget {
       this.rx.dispatchEvent(new Event("characteristicvaluechanged"));
     }
   }
+}
+
+async function saveKey(client, position, previous, code) {
+  const index = indexOf(...position);
+  await saveChanges(client, new Map([[index, { previous, code }]]));
+  return code;
 }
 
 test("read four layers, write one key on the right and read it back after reconnect", async () => {
@@ -150,7 +165,7 @@ test("reject a different keyboard before reading or writing its map", async () =
 });
 
 test("fail a mismatched readback and end a pending receive on disconnect", async () => {
-  const client = { async get_key() { return "No"; }, async set_key() {} };
+  const client = { async get_capabilities() { return {}; }, async get_key() { return "No"; }, async set_key() {} };
   await assert.rejects(saveKey(client, [0, 4, 5], "No", "A"), /Readback differs/);
   const link = await bluetoothLink(new Keyboard());
   const pending = link.recv();
@@ -192,4 +207,71 @@ test("release the connection when discovery or notification setup fails", async 
   device.gatt.getPrimaryService = async () => { throw new DOMException("Missing", "NotFoundError"); };
   await assert.rejects(bluetoothLink(device), /Rynk service missing/);
   assert.equal(device.gatt.connected, false);
+});
+
+test("stage across layers and bulk write only adjacent edits, preserving Delete", async () => {
+  const device = new Keyboard();
+  device.matrix[109] = [2, 1, 0, 76];
+  const link = await bluetoothLink(device);
+  const client = await connect(link);
+  const before = await readKeyboard(client);
+  assert.equal(before[109], "Delete");
+  const pending = new Map();
+  for (const i of [110, 53, 108, 107, 106, 105, 193]) stage(pending, before, i, "B");
+  stage(pending, before, 53, "A");
+  stage(pending, before, 107, "C");
+  assert.equal(pending.size, 6);
+  assert.equal(device.writes.length, 0);
+  await saveChanges(client, pending);
+  const expected = before.slice();
+  for (const [i, { code }] of pending) expected[i] = code;
+  assert.deepEqual(await readKeyboard(client), expected);
+  assert.deepEqual(device.writes.toSorted((a, b) => indexOf(...a) - indexOf(...b)), [
+    [1, 3, 9, 4], [1, 4, 2, [2, 1, 0, 5]], [3, 1, 1, [2, 1, 0, 5]],
+  ]);
+  await link.close();
+  client.free();
+});
+
+test("preflight the entire batch and skip already applied keys on retry", async () => {
+  const device = new Keyboard();
+  const link = await bluetoothLink(device);
+  const client = await connect(link);
+  const before = await readKeyboard(client);
+  const pending = new Map();
+  for (const i of [0, 1, 193]) stage(pending, before, i, "B");
+  device.matrix[193] = [2, 1, 0, 6];
+  await assert.rejects(saveChanges(client, pending), /changed elsewhere/);
+  assert.equal(device.writes.length, 0);
+  device.matrix[193] = [2, 1, 0, 5];
+  await saveChanges(client, pending);
+  assert.deepEqual(device.writes, [[0, 0, 0, 2]]);
+  await link.close();
+  client.free();
+});
+
+test("read only affected pages, handle short replies and respect the bulk limit", async () => {
+  const values = Array(240).fill("A");
+  const writes = [], reads = [];
+  let fullReads = 0;
+  const client = {
+    async get_capabilities() { return { max_bulk_keys: 3 }; },
+    async get_keymap_bulk(...position) {
+      const start = indexOf(...position);
+      reads.push(start);
+      return { actions: values.slice(start, start + (reads.length === 1 ? 2 : 3)) };
+    },
+    async read_all_keymap() { fullReads++; return values; },
+    async set_keymap_bulk({ layer, start_row, start_col, actions }) {
+      const start = indexOf(layer, start_row, start_col);
+      writes.push([start, actions.length]);
+      values.splice(start, actions.length, ...actions);
+    },
+  };
+  const pending = new Map();
+  for (let i = 60; i < 65; i++) stage(pending, values, i, "B");
+  await saveChanges(client, pending);
+  assert.deepEqual(writes, [[60, 3], [63, 2]]);
+  assert.deepEqual(reads, [60, 63, 60, 63]);
+  assert.equal(fullReads, 1);
 });

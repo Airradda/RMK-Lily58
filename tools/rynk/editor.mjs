@@ -1,9 +1,11 @@
 import init, { all_hid_keycodes, connect } from "./pkg/rynk_wasm.js";
 import { bluetoothLink, filters, timed } from "./bluetooth.mjs";
-import { layers, indexOf, legend, positions, preview, readKeyboard, saveKey } from "./keyboard.mjs";
+import { layers, indexOf, legend, positions, preview, readKeyboard, stage, saveChanges } from "./keyboard.mjs";
 
 const byId = id => document.getElementById(id);
 const choice = byId("choice"), save = byId("save"), toggle = byId("connect");
+const changes = new Map();
+let draftDevice;
 let layer = 0, selected, defaults, matrix, session, lastSave;
 let busy = false;
 
@@ -12,9 +14,18 @@ function message(text, error = false) {
   byId("status").classList.toggle("error", error);
 }
 
-function updateSave() {
-  save.disabled = busy || !session?.ready || !choice.value ||
-    choice.value === matrix[indexOf(layer, selected.row, selected.col)];
+function selectedIndex() {
+  return indexOf(layer, selected.row, selected.col);
+}
+
+function conflicts() {
+  return [...changes].some(([i, edit]) => matrix[i] !== edit.previous);
+}
+
+function draftMessage() {
+  if (!changes.size) message("Select a key and choose a new binding.");
+  else if (conflicts()) message("A binding changed elsewhere. Undo or revise the marked conflicts before applying.", true);
+  else message("Highlighted changes are pending. Keep editing or apply them together.");
 }
 
 function render() {
@@ -25,27 +36,37 @@ function render() {
   byId("source").classList.toggle("live", Boolean(live));
   for (const [i, button] of [...byId("layers").children].entries()) {
     button.setAttribute("aria-pressed", i === layer);
-    button.disabled = busy;
+    const count = [...changes.keys()].filter(index => Math.floor(index / 60) === i).length;
+    button.querySelector(".count").textContent = count || "";
   }
   for (const key of keys) {
     const { row, col, button, right } = key;
-    const code = matrix[indexOf(layer, row, col)];
+    const index = indexOf(layer, row, col);
+    const edit = live && changes.get(index);
+    const code = edit ? edit.code : matrix[index];
+    const conflict = edit && edit.previous !== matrix[index];
     const label = legend(code);
     button.textContent = label.length > 6 ? label.slice(0, 5) + "…" : label;
-    button.title = code;
-    button.setAttribute("aria-label", `${right ? "Right" : "Left"} row ${row} column ${col}, ${code}`);
+    button.title = edit ? `${matrix[index]} → ${code} (${conflict ? "conflict" : "pending"})` : code;
+    button.setAttribute("aria-label", `${right ? "Right" : "Left"} row ${row} column ${col}, ${button.title}`);
+    button.classList.toggle("pending", Boolean(edit));
+    button.classList.toggle("conflict", Boolean(conflict));
     button.setAttribute("aria-pressed", key === selected);
     button.classList.toggle("dim", code === "Transparent" || code === "No");
     button.classList.toggle("layer", code.startsWith("MO(") || code.startsWith("User"));
     button.classList.toggle("long", label.length > 2);
-    button.disabled = busy;
   }
   const { row, col, right } = selected;
   byId("position").textContent = `${layers[layer]} · ${right ? "Right" : "Left"} · Row ${row}, column ${col}`;
-  byId("current").textContent = matrix[indexOf(layer, row, col)];
-  choice.value = "";
+  const edit = live && changes.get(selectedIndex());
+  byId("current").textContent = matrix[selectedIndex()];
+  choice.value = edit ? edit.code : "";
   choice.disabled = busy || !live;
-  updateSave();
+  byId("undo").disabled = busy || !edit;
+  byId("discard").disabled = busy || !changes.size;
+  save.textContent = busy && live ? "Applying…" : changes.size === 1 ? "Apply 1 change" :
+    changes.size ? `Apply ${changes.size} changes` : "Apply changes";
+  save.disabled = busy || !live || !changes.size || conflicts();
 }
 
 function buildBoard() {
@@ -53,7 +74,9 @@ function buildBoard() {
     const button = document.createElement("button");
     const number = document.createElement("small");
     number.textContent = i;
-    button.append(number, name);
+    const count = document.createElement("span");
+    count.className = "count";
+    button.append(number, name, count);
     button.onclick = () => { layer = i; render(); };
     byId("layers").append(button);
   });
@@ -101,8 +124,11 @@ async function openKeyboard() {
     message("No keyboard selected. Check the active Bluetooth profile and Linux pairing.");
     return;
   }
+  if (changes.size && device.id !== draftDevice) {
+    throw new Error("Pending edits belong to another keyboard. Reconnect to it or discard the edits.");
+  }
   message("Connecting to Rynk over Bluetooth…");
-  const current = session = {};
+  const current = session = { id: device.id };
   current.link = await bluetoothLink(device, () => {
     current.dropped = true;
     if (!busy) {
@@ -111,23 +137,23 @@ async function openKeyboard() {
       message("Bluetooth disconnected. Reconnect to read the keyboard.", true);
     }
   });
-  message("Reading all four layers…");
   current.client = await timed(connect(current.link));
+  message("Reading all four layers…");
   matrix = await timed(readKeyboard(current.client), 30000);
   current.ready = true;
-  if (lastSave) {
-    const { position, code } = lastSave;
-    const actual = matrix[indexOf(...position)];
-    const location = locationName(position);
-    message(actual === code ? `Reconnected. ${location} still reads ${code}.` :
-      `After reconnecting, ${location} reads ${actual}. Expected ${code}.`, actual !== code);
+  if (changes.size) {
+    for (const [i, edit] of changes) {
+      if (matrix[i] === edit.code) changes.delete(i);
+    }
+    if (changes.size) draftMessage();
+    else message("Reconnected. All pending changes are already on the keyboard.");
+  } else if (lastSave && lastSave.id === device.id) {
+    const matches = [...lastSave.edits].every(([i, edit]) => matrix[i] === edit.code);
+    message(matches ? "Reconnected. All bindings from the last save match." :
+      "One or more bindings differ from the last save. Check the live keymap.", !matches);
   } else {
     message("All four layers loaded. Select a key and choose a new binding.");
   }
-}
-
-function locationName([layer, row, col]) {
-  return `${layers[layer]} row ${row}, column ${col}`;
 }
 
 async function run(operation) {
@@ -164,21 +190,38 @@ try {
   throw error;
 }
 
-choice.onchange = updateSave;
+choice.onchange = () => {
+  draftDevice = session.id;
+  stage(changes, matrix, selectedIndex(), choice.value || matrix[selectedIndex()]);
+  render();
+  draftMessage();
+};
+byId("undo").onclick = () => {
+  changes.delete(selectedIndex());
+  render();
+  draftMessage();
+};
+byId("discard").onclick = () => {
+  changes.clear();
+  render();
+  message("Pending changes discarded.");
+};
+window.addEventListener("beforeunload", event => {
+  if (changes.size) event.preventDefault();
+});
 toggle.onclick = () => run(async () => {
   if (!session) return openKeyboard();
   await disconnect();
-  message("Disconnected. Showing the firmware defaults.");
+  message(changes.size ? "Disconnected. Reconnect in this tab to resume your pending edits." :
+    "Disconnected. Showing the firmware defaults.");
 });
-save.onclick = () => {
-  const code = choice.value;
-  const position = [layer, selected.row, selected.col];
-  const index = indexOf(...position);
-  run(async () => {
-    message("Saving and reading back the binding…");
-    lastSave = undefined;
-    matrix[index] = await timed(saveKey(session.client, position, matrix[index], code));
-    lastSave = { position, code };
-    message(`Verified ${code} on ${locationName(position)}. Reconnect after a power cycle to check persistence.`);
-  });
-};
+save.onclick = () => run(async () => {
+  message("Checking, applying and verifying changes…");
+  lastSave = undefined;
+  const edits = new Map(changes);
+  await timed(saveChanges(session.client, edits), 12000 + 1000 * edits.size);
+  lastSave = { id: session.id, edits };
+  for (const [i, edit] of edits) matrix[i] = edit.code;
+  changes.clear();
+  message(edits.size === 1 ? "Applied and verified 1 change." : `Applied and verified ${edits.size} changes.`);
+});

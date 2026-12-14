@@ -103,11 +103,71 @@ async function readMatrix(client) {
   return matrix.map(describe);
 }
 
-export async function saveKey(client, position, previous, code) {
-  const current = describe(await client.get_key(...position));
-  if (current !== previous) throw new Error("The binding changed elsewhere. Reconnect before editing.");
-  await client.set_key(...position, binding(code));
-  const actual = describe(await client.get_key(...position));
-  if (actual !== code) throw new Error("Readback differs from the requested key. Reconnect to inspect it.");
-  return actual;
+function positionOf(index) {
+  return [Math.floor(index / 60), Math.floor(index % 60 / 12), index % 12];
+}
+
+// One draft per matrix position, even after switching layers or revising a key.
+export function stage(changes, matrix, index, code) {
+  if (matrix[index] === code) changes.delete(index);
+  else changes.set(index, { previous: matrix[index], code });
+}
+
+// Rynk 0.3 supports four simultaneous requests. Nearby edits can share one
+// page for both preflight and verification, even when their writes have gaps.
+const windowSize = 4;
+async function readSelected(client, indices, limit) {
+  const pages = [];
+  for (const i of indices) {
+    const last = pages.at(-1);
+    if (last && i - last.start < limit) last.end = i;
+    else pages.push({ start: i, end: i });
+  }
+  if (pages.length > windowSize) return readMatrix(client);
+  const values = [];
+  await Promise.all(pages.map(async ({ start, end }) => {
+    const position = positionOf(start);
+    if (start === end) {
+      values[start] = describe(await client.get_key(...position));
+    } else {
+      const { actions } = await client.get_keymap_bulk(...position);
+      actions.forEach((action, offset) => { values[start + offset] = describe(action); });
+    }
+  }));
+  // The firmware can shorten a page when it has other requests queued.
+  if (indices.some(i => !(i in values))) return readMatrix(client);
+  return values;
+}
+
+export async function saveChanges(client, changes) {
+  if (!changes.size) return;
+  const indices = [...changes.keys()].sort((a, b) => a - b);
+  const { max_bulk_keys: limit } = await client.get_capabilities();
+  const before = await readSelected(client, indices, limit);
+  const runs = [];
+  for (const i of indices) {
+    const { previous, code } = changes.get(i);
+    if (before[i] === code) continue; // Already applied before a disconnect.
+    if (before[i] !== previous) throw new Error("A binding changed elsewhere. Reconnect to review your edits.");
+    const last = runs.at(-1);
+    if (last && last.start + last.actions.length === i && last.actions.length < limit) {
+      last.actions.push(binding(code));
+    } else {
+      runs.push({ start: i, actions: [binding(code)] });
+    }
+  }
+
+  // Only contiguous edits can share a write. Never fill gaps with cached keys.
+  for (let offset = 0; offset < runs.length; offset += windowSize) {
+    await Promise.all(runs.slice(offset, offset + windowSize).map(({ start, actions }) => {
+      const [layer, start_row, start_col] = positionOf(start);
+      return actions.length === 1
+        ? client.set_key(layer, start_row, start_col, actions[0])
+        : client.set_keymap_bulk({ layer, start_row, start_col, actions });
+    }));
+  }
+  const after = await readSelected(client, indices, limit);
+  if (indices.some(i => after[i] !== changes.get(i).code)) {
+    throw new Error("Readback differs from the requested changes. Reconnect to review your edits.");
+  }
 }
