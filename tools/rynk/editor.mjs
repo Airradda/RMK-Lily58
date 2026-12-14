@@ -22,6 +22,11 @@ function conflicts() {
   return [...changes].some(([i, edit]) => matrix[i] !== edit.previous);
 }
 
+function capLabel(code) {
+  const label = legend(code);
+  return label.length > 6 ? label.slice(0, 5) + "…" : label;
+}
+
 function draftMessage() {
   if (!changes.size) message("Select a key and choose a new binding.");
   else if (conflicts()) message("A binding changed elsewhere. Undo or revise the marked conflicts before applying.", true);
@@ -45,8 +50,8 @@ function render() {
     const edit = live && changes.get(index);
     const code = edit ? edit.code : matrix[index];
     const conflict = edit && edit.previous !== matrix[index];
-    const label = legend(code);
-    button.textContent = label.length > 6 ? label.slice(0, 5) + "…" : label;
+    const label = capLabel(code);
+    button.textContent = label;
     button.title = edit ? `${matrix[index]} → ${code} (${conflict ? "conflict" : "pending"})` : code;
     button.setAttribute("aria-label", `${right ? "Right" : "Left"} row ${row} column ${col}, ${button.title}`);
     button.classList.toggle("pending", Boolean(edit));
@@ -54,12 +59,17 @@ function render() {
     button.setAttribute("aria-pressed", key === selected);
     button.classList.toggle("dim", code === "Transparent" || code === "No");
     button.classList.toggle("layer", code.startsWith("MO(") || code.startsWith("User"));
+    button.classList.toggle("modifier", /^(Escape|Tab|[LR](Ctrl|Shift|Alt|Gui)|Space|Enter|Backspace)$/.test(code));
     button.classList.toggle("long", label.length > 2);
   }
   const { row, col, right } = selected;
   byId("position").textContent = `${layers[layer]} · ${right ? "Right" : "Left"} · Row ${row}, column ${col}`;
   const edit = live && changes.get(selectedIndex());
-  byId("current").textContent = matrix[selectedIndex()];
+  const current = matrix[selectedIndex()];
+  byId("current").textContent = current;
+  const cap = byId("cap");
+  cap.textContent = capLabel(current);
+  cap.classList.toggle("long", cap.textContent.length > 2);
   choice.value = edit ? edit.code : "";
   choice.disabled = busy || !live;
   byId("undo").disabled = busy || !edit;
@@ -72,6 +82,7 @@ function render() {
 function buildBoard() {
   layers.forEach((name, i) => {
     const button = document.createElement("button");
+    button.className = "btn";
     const number = document.createElement("small");
     number.textContent = i;
     const count = document.createElement("span");
@@ -84,7 +95,7 @@ function buildBoard() {
     const { x, y, right, thumb } = key;
     const button = document.createElement("button");
     key.button = button;
-    button.className = "key";
+    button.className = "btn key";
     button.style.gridArea = `${y + 1} / ${x + 1 + (thumb ? (right ? -1 : 1) : 0)}`;
     const offset = [6, 6, -4, -13, -5, 2, 2][right ? 6 - x : x];
     button.style.setProperty("--offset", `${thumb ? 12 : offset}%`);
@@ -183,7 +194,7 @@ try {
   defaults = matrix = preview(config, keys);
   buildBoard();
   render();
-  message(navigator.bluetooth ? "Select a key to inspect it. Connect over Bluetooth to load and edit live bindings." :
+  message(navigator.bluetooth ? "Select a key to inspect it. Connect over Bluetooth to edit bindings." :
     "Web Bluetooth is unavailable. Use the editor launcher or enable Web Bluetooth in Chromium on localhost.", !navigator.bluetooth);
 } catch (error) {
   message("Could not load the editor. " + error.message, true);

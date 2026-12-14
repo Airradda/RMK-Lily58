@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 36" fill="#cba6f7">
+  <g id="half">
+    <rect x="1" y="8" width="5" height="7" rx="1.5"/>
+    <rect x="8" y="4" width="5" height="11" rx="1.5"/>
+    <rect x="15" y="6" width="5" height="9" rx="1.5"/>
+    <rect x="1" y="17" width="5" height="6" rx="1.5"/>
+    <rect x="8" y="17" width="5" height="6" rx="1.5"/>
+    <rect x="15" y="17" width="5" height="6" rx="1.5"/>
+    <rect x="9" y="26" width="11" height="5" rx="1.5" transform="rotate(12 14 28)"/>
+  </g>
+  <use href="#half" transform="translate(44 0) scale(-1 1)"/>
+</svg>

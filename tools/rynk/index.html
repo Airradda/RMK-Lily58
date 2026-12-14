@@ -1,57 +1,111 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion="on">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="theme-color" content="#1e1e2e">
   <title>Lily58 · Bluetooth keymap editor</title>
-  <link rel="icon" href="data:,">
-  <meta name="description" content="Read and remap a Lily58 over Bluetooth with RMK 0.9.0 and Rynk.">
+  <meta name="description" content="Inspect and remap all four layers of your Lily58 over Bluetooth with RMK and Rynk.">
+  <link rel="icon" href="lily.svg">
+  <link rel="preload" href="schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="assets/motion/motion.css">
+  <script>
+    document.documentElement.classList.add("m-enter");
+    setTimeout(() => document.documentElement.classList.add("m-enter-done"), 700);
+  </script>
+  <script type="module" src="assets/motion/motion.js"></script>
   <script type="module" src="editor.mjs"></script>
 </head>
 <body>
   <main>
-    <header>
-      <div><h1>Lily58</h1><span class="subtitle">Keymap editor</span></div>
-      <button id="connect" class="primary" disabled>
-        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
-          <path d="m5 6 13 12-6 4V2l6 4L5 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-        </svg><span>Connect Bluetooth</span>
-      </button>
-    </header>
-    <div class="toolbar">
-      <nav aria-label="Edit layer" id="layers"></nav>
-      <span id="source">Loading keymap</span>
-    </div>
-    <div id="board" aria-label="Lily58 keys" role="group">
-      <div class="half" id="left" role="group" aria-label="Left half"></div>
-      <div class="half" id="right" role="group" aria-label="Right half"></div>
-    </div>
-    <section aria-label="Edit selected key">
-      <div><span class="caption" id="position">Selected key</span><strong id="current"></strong></div>
-      <div>
-        <label class="caption" for="choice">New binding</label>
-        <div class="actions">
-          <select id="choice" disabled><option value="">Choose a keycode</option></select>
-          <button id="undo" disabled title="Undo the pending edit on this key">Undo</button>
+    <section class="hero" data-enter aria-labelledby="title">
+      <div class="wrap">
+        <header>
+          <a class="skip-link" href="#binding">Skip to binding controls</a>
+          <div class="brand">
+            <h1 id="title" aria-label="Lily58 keymap editor">
+              <img src="lily.svg" width="44" height="36" alt="">
+              <span>Lily<span class="accent">58</span></span>
+            </h1>
+            <span class="subtitle">Keymap editor</span>
+          </div>
+          <div class="connection">
+            <span id="source">Loading keymap</span>
+            <button id="connect" class="primary" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 6 13 12-6 4V2l6 4L5 18"/>
+              </svg><span>Connect Bluetooth</span>
+            </button>
+          </div>
+        </header>
+        <div class="toolbar">
+          <nav aria-label="Edit layer" id="layers"></nav>
+          <div class="legend" aria-hidden="true">
+            <span>Selected</span><span>Pending</span>
+          </div>
         </div>
-      </div>
-      <div class="actions">
-        <button id="discard" disabled>Discard all</button>
-        <button id="save" class="primary" disabled>Apply changes</button>
+        <div class="editor app-frame" data-enter-media>
+          <div id="board" aria-label="Lily58 keys" role="group" data-visual>
+            <div class="half" id="left" role="group" aria-label="Left half"></div>
+            <img class="cat" src="cat.svg" alt="" width="112" height="84">
+            <div class="half" id="right" role="group" aria-label="Right half"></div>
+          </div>
+          <div id="binding" role="group" aria-label="Edit selected key" tabindex="-1">
+            <div class="selection">
+              <span id="cap" aria-hidden="true"></span>
+              <div>
+                <strong id="current"></strong>
+                <span id="position">Selected key</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="choice">New binding</label>
+              <div class="actions">
+                <div class="select">
+                  <select id="choice" disabled><option value="">Choose a keycode</option></select>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </div>
+                <button id="undo" disabled aria-label="Undo selected edit" title="Undo selected edit">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="actions batch">
+              <button id="discard" disabled>Discard all</button>
+              <button id="save" class="primary" disabled>Apply changes</button>
+            </div>
+          </div>
+        </div>
+        <div class="feedback">
+          <p id="status" role="status">Loading Rynk…</p>
+          <button class="btn help-toggle" popovertarget="help">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 1.7M12 17h.01"/></svg>
+            Connection help
+          </button>
+          <div id="help" popover role="dialog" aria-labelledby="help-title">
+            <div class="help-heading">
+              <h2 id="help-title">Connection help</h2>
+              <button class="btn" popovertarget="help" popovertargetaction="hide" aria-label="Close help" autofocus>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
+            <div class="help">
+              <p>Flash the Rynk firmware on the left half. Pair RMK Lily58 in Linux, then choose it in the Web Bluetooth picker. USB can stay connected for typing.</p>
+              <p>To enable Web Bluetooth in a separate browser profile, run <code>nix run path:.#editor -- --open</code> from the project.</p>
+              <p>If the keyboard is missing, check the active Bluetooth profile. Linux may need a fresh pairing after a firmware change.</p>
+              <p>Choose bindings across layers, then apply them together. Undo removes the selected edit. Discard all clears every pending edit.</p>
+              <p>If an update stops midway, reconnect in this tab to check which edits reached the keyboard. Closing or reloading the tab clears pending edits.</p>
+              <p>To check persistence, apply the changes, disconnect, power-cycle the keyboard and reconnect here without closing the page.</p>
+            </div>
+          </div>
+        </div>
+        <footer><span>RMK 0.9.0 <b>·</b> Rynk</span><span>58 keys <b>·</b> 4 layers</span></footer>
       </div>
     </section>
-    <p id="status" role="status">Loading Rynk…</p>
-    <footer><span>RMK 0.9.0 · Rynk</span>
-      <details><summary>Connection help</summary>
-        <p>Flash the Rynk firmware on the left half. Pair RMK Lily58 in Linux, then choose it in the Web Bluetooth picker. USB can stay connected for typing.</p>
-        <p>On Linux, run <code>nix run path:.#editor -- --open</code> from the project to enable Web Bluetooth in a separate browser profile.</p>
-        <p>If the keyboard is missing, check the active Bluetooth profile. After a firmware change Linux may need a fresh pairing to discover Rynk.</p>
-        <p>Choose bindings across layers, then apply them together. Undo removes the selected edit. Discard all clears every pending edit.</p>
-        <p>If an update is interrupted, reconnect in this tab to check which edits reached the keyboard. Pending edits stay in this tab until you close or reload it.</p>
-        <p>To check persistence, apply the changes, disconnect, power-cycle the keyboard and reconnect here without closing the page.</p>
-      </details>
-    </footer>
   </main>
 </body>
 </html>
