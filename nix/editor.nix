@@ -14,8 +14,7 @@ in
 pkgs.writeShellApplication {
   name = "lily58-editor";
   text = ''
-    echo 'Open http://127.0.0.1:8058 in Chromium'
-    exec ${pkgs.python3}/bin/python3 -m http.server 8058 --bind 127.0.0.1 --directory ${site}
+    exec ${pkgs.python3}/bin/python3 ${./serve-editor.py} ${site} "$@"
   '';
   passthru.tests = pkgs.runCommand "lily58-editor-tests" {
     nativeBuildInputs = [ pkgs.nodejs ];

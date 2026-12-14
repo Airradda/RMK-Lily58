@@ -12,21 +12,34 @@ On BT, the number-row keys 1 through 5 select profiles 0 through 4. The two inne
 
 ## Bluetooth keymap editor
 
-The [Rynk editor](tools/rynk/index.html) uses the left controller to edit both halves. The normal firmware build keeps host editing disabled. Build the optional test firmware and start the local editor from the repository root.
+The [Rynk editor](tools/rynk/index.html) uses Web Bluetooth to edit both halves through the Rynk GATT service on the left controller. USB can stay plugged in for typing. The editor needs no raw HID device permissions or native bridge.
+
+### First-time setup
+
+Skip flashing if the left half already runs this project's Rynk build. The normal firmware keeps host editing disabled. To build the optional firmware, run these commands from the repository root.
 
 ```nu
 mkdir target
 nix build path:.#rynk --out-link target/rynk
-nix run path:.#editor
 ```
 
-1. Flash only `target/rynk/lily58-left.uf2` on the left half if the right already runs this project's RMK 0.9.0 firmware. A new build can reset stored bindings and Bluetooth bonds. Keep a record of changes you want to preserve.
-2. Pair **RMK Lily58** in Linux and keep it connected over Bluetooth. USB can remain plugged in for typing. The editor uses Bluetooth WebHID exclusively. Enabling Rynk in RMK also exposes the firmware's native USB configuration interface. Use the test build only with trusted hosts.
-3. Open [the local editor](http://127.0.0.1:8058) in Chromium. The initial preview comes from `keyboard.toml`. Click **Connect Bluetooth**, choose the keyboard, and wait for **Live over Bluetooth**. If it is missing, check the selected Bluetooth profile, pairing and HID permissions. Linux may still have the old service list cached after a flash.
-4. Pick a layer, click a key, choose a binding and click **Save key**. The editor writes only that position and reads it back. This updates the keyboard without changing the repository. Keep the layer keys accessible.
-5. To test persistence, change an easily restored key such as Base **RightBracket** to **F12**. Check the physical key. Allow a few seconds for the flash write, click **Disconnect**, then power-cycle the left controller (including USB power). Reconnect in the same tab. The editor compares the fresh reading with the last verified save. Restore **RightBracket** and check that Shift produces `}` on a US layout.
+Flash only `target/rynk/lily58-left.uf2` if the right half already runs this project's RMK 0.9.0 firmware. A new build can reset bindings and Bluetooth bonds. Keep a record of edits you want to preserve. Enabling Rynk also exposes a USB configuration interface in the firmware, so use this build only with trusted hosts.
 
-The editor serves local files on loopback only. Stop it with Ctrl+C. The Nix build packages `rynk-wasm` 0.3.0 with the same `rmk-types` 0.4.0 used by the firmware. `nix flake check path:.` checks both firmware variants and tests the compiled client against a simulated HID device. Physical pairing and flash persistence require the keyboard.
+Pair **RMK Lily58** in Linux and keep it connected over Bluetooth. If the browser cannot find the keyboard, check the active Bluetooth profile. Linux may cache the old service list after flashing. If necessary, remove just the Lily58 pairing and pair it again.
+
+### Launch and edit
+
+```nu
+nix run path:.#editor -- --open
+```
+
+The launcher serves the editor on a free loopback port and opens Helium, Chromium or Google Chrome in a dedicated profile with `--enable-features=WebBluetooth`. Your regular browser can stay open. To use an existing browser with Web Bluetooth enabled, run `nix run path:.#editor` and open [the local editor](http://127.0.0.1:8058). Stop the server with Ctrl+C.
+
+1. The initial preview comes from `keyboard.toml`. Click **Connect Bluetooth**, choose **RMK Lily58**, and wait for **Live over Bluetooth**.
+2. Pick a layer and a key, choose a binding and click **Save key**. The editor checks the current binding, writes only that position, then reads it back. This leaves the repository unchanged. Keep the layer and Bluetooth controls accessible.
+3. To check persistence, temporarily change a transparent BT key to **F12**. Allow a few seconds for the flash write, click **Disconnect** and power-cycle the left controller, including USB power. Reconnect in the same tab to compare the fresh reading with the last verified save. Restore **Transparent** and check the confirmation.
+
+The Nix build packages `rynk-wasm` 0.3.0 with the same `rmk-types` 0.4.0 used by the firmware. `nix flake check path:.` checks both firmware variants and tests the compiled client against a simulated GATT peripheral. Physical pairing and flash persistence require the keyboard.
 
 ## nice!view displays
 
