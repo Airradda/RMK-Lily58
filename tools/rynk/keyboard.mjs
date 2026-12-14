@@ -92,7 +92,12 @@ export function validate(info, caps) {
 }
 
 export async function readKeyboard(client) {
-  validate(await client.get_device_info(), await client.get_capabilities());
+  const [info, caps] = await Promise.all([client.get_device_info(), client.get_capabilities()]);
+  validate(info, caps);
+  return readMatrix(client);
+}
+
+async function readMatrix(client) {
   const matrix = await client.read_all_keymap();
   if (matrix.length !== 240) throw new Error("Incomplete keymap. Reconnect to read it again.");
   return matrix.map(describe);

@@ -167,7 +167,10 @@ test("filter by Lily58 and Rynk, write unpadded chunks and handle a Bluetooth dr
   let drops = 0;
   const link = await bluetoothLink(device, () => drops++);
   const bytes = Uint8Array.from({ length: 45 }, (_, i) => i);
-  await link.send(bytes);
+  await link.send(Uint8Array.of(0));
+  await link.send(Uint8Array.of(0));
+  assert.equal(chunks.length, 0);
+  await link.send(bytes.slice(1));
   assert.deepEqual(chunks, [bytes.slice(0, 20), bytes.slice(20, 40), bytes.slice(40)]);
   const pending = link.recv();
   device.gatt.disconnect();

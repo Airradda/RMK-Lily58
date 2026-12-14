@@ -6,6 +6,7 @@ export const filters = [{ name: "RMK Lily58", services: [serviceId] }];
 // Rynk's JsByteLink is a byte stream. A frame can span several notifications.
 export async function bluetoothLink(device, onDrop) {
   let closed = false;
+  let resync = false;
   const queue = [];
   let waiting, rx, tx;
   function receive() {
@@ -59,6 +60,19 @@ export async function bluetoothLink(device, onDrop) {
   return {
     label: device.name,
     async send(bytes) {
+      if (closed) throw new Error("Bluetooth disconnected.");
+      // Rynk 0.3 starts each driver run with an isolated zero delimiter.
+      // Carry it with the next frame instead of waking the radio just for it.
+      if (bytes.length === 1 && bytes[0] === 0) {
+        resync = true;
+        return;
+      }
+      if (resync) {
+        const frame = new Uint8Array(bytes.length + 1);
+        frame.set(bytes, 1);
+        bytes = frame;
+        resync = false;
+      }
       // The minimum ATT MTU is 23 bytes, including a 3-byte write header.
       for (let offset = 0; offset < bytes.length; offset += 20) {
         if (closed) throw new Error("Bluetooth disconnected.");
