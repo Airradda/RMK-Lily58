@@ -1,5 +1,5 @@
 import init, { all_hid_keycodes, connect } from "./pkg/rynk_wasm.js";
-import { filters, hidLink, timed } from "./hid.mjs";
+import { bluetoothLink, filters, timed } from "./bluetooth.mjs";
 import { layers, indexOf, legend, positions, preview, readKeyboard, saveKey } from "./keyboard.mjs";
 
 const byId = id => document.getElementById(id);
@@ -19,7 +19,7 @@ function updateSave() {
 
 function render() {
   const live = session?.ready;
-  toggle.disabled = busy || !navigator.hid;
+  toggle.disabled = busy || !navigator.bluetooth;
   toggle.querySelector("span").textContent = live ? "Disconnect" : "Connect Bluetooth";
   byId("source").textContent = live ? "Live over Bluetooth" : "Firmware preview";
   byId("source").classList.toggle("live", Boolean(live));
@@ -83,33 +83,36 @@ function buildBoard() {
   group("Keyboard", all_hid_keycodes().slice(4));
 }
 
-async function disconnect() {
+function disconnect() {
   const old = session;
   session = undefined;
   matrix = defaults;
   if (!old) return;
-  navigator.hid.removeEventListener("disconnect", old.onDrop);
-  await old.link.close().catch(() => {});
+  old.link?.close();
   old.client?.free();
 }
 
 async function openKeyboard() {
-  const [device] = await navigator.hid.requestDevice({ filters });
-  if (!device) {
-    message("No device selected. Pair RMK Lily58 in Linux before connecting.");
+  let device;
+  try {
+    device = await navigator.bluetooth.requestDevice({ filters });
+  } catch (error) {
+    if (error.name !== "NotFoundError") throw error;
+    message("No keyboard selected. Check the active Bluetooth profile and Linux pairing.");
     return;
   }
-  message("Reading all four layers…");
-  await device.open();
-  const link = hidLink(device);
-  const current = session = { link, onDrop(event) {
-    if (event.device !== device) return;
+  message("Connecting to Rynk over Bluetooth…");
+  const current = session = {};
+  current.link = await bluetoothLink(device, () => {
     current.dropped = true;
-    link.close().catch(() => {});
-    if (!busy) run(async () => { throw new Error("Bluetooth disconnected. Reconnect to read the keyboard."); });
-  }};
-  navigator.hid.addEventListener("disconnect", current.onDrop);
-  current.client = await timed(connect(link));
+    if (!busy) {
+      disconnect();
+      render();
+      message("Bluetooth disconnected. Reconnect to read the keyboard.", true);
+    }
+  });
+  message("Reading all four layers…");
+  current.client = await timed(connect(current.link));
   matrix = await timed(readKeyboard(current.client), 30000);
   current.ready = true;
   if (lastSave) {
@@ -135,7 +138,7 @@ async function run(operation) {
     await operation();
     if (session?.dropped) throw new Error("Bluetooth disconnected. Reconnect to check the keymap.");
   } catch (error) {
-    await disconnect();
+    disconnect();
     const detail = error.name === "TransportError" ? "Bluetooth communication failed. Reconnect to check the keymap." :
       error.message || String(error);
     message(detail, true);
@@ -154,8 +157,8 @@ try {
   defaults = matrix = preview(config, keys);
   buildBoard();
   render();
-  message(navigator.hid ? "Select a key to inspect it. Connect over Bluetooth to load and edit live bindings." :
-    "WebHID is unavailable. Open this page on localhost in Chromium.", !navigator.hid);
+  message(navigator.bluetooth ? "Select a key to inspect it. Connect over Bluetooth to load and edit live bindings." :
+    "Web Bluetooth is unavailable. Use the editor launcher or enable Web Bluetooth in Chromium on localhost.", !navigator.bluetooth);
 } catch (error) {
   message("Could not load the editor. " + error.message, true);
   throw error;
@@ -164,7 +167,7 @@ try {
 choice.onchange = updateSave;
 toggle.onclick = () => run(async () => {
   if (!session) return openKeyboard();
-  await disconnect();
+  disconnect();
   message("Disconnected. Showing the firmware defaults.");
 });
 save.onclick = () => {
