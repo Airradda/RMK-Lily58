@@ -83,12 +83,12 @@ function buildBoard() {
   group("Keyboard", all_hid_keycodes().slice(4));
 }
 
-function disconnect() {
+async function disconnect() {
   const old = session;
   session = undefined;
   matrix = defaults;
   if (!old) return;
-  old.link?.close();
+  await old.link?.close();
   old.client?.free();
 }
 
@@ -138,7 +138,7 @@ async function run(operation) {
     await operation();
     if (session?.dropped) throw new Error("Bluetooth disconnected. Reconnect to check the keymap.");
   } catch (error) {
-    disconnect();
+    await disconnect();
     const detail = error.name === "TransportError" ? "Bluetooth communication failed. Reconnect to check the keymap." :
       error.message || String(error);
     message(detail, true);
@@ -167,7 +167,7 @@ try {
 choice.onchange = updateSave;
 toggle.onclick = () => run(async () => {
   if (!session) return openKeyboard();
-  disconnect();
+  await disconnect();
   message("Disconnected. Showing the firmware defaults.");
 });
 save.onclick = () => {

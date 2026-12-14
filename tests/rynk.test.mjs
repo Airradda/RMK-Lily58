@@ -50,8 +50,10 @@ class Keyboard extends EventTarget {
   name = "RMK Lily58";
   matrix = Array.from({ length: 240 }, () => [2, 1, 0, 4]); // Single(Key(Hid(A)))
   writes = [];
+  stops = 0;
   rx = Object.assign(new EventTarget(), {
     startNotifications: async () => { this.subscribed = true; },
+    stopNotifications: async () => { this.subscribed = false; this.stops++; },
   });
   tx = { writeValueWithoutResponse: async bytes => {
     assert.ok(this.subscribed);
@@ -123,7 +125,7 @@ test("read four layers, write one key on the right and read it back after reconn
   assert.deepEqual(device.writes, [[3, 4, 6, [2, 1, 0, 5]]]);
   await assert.rejects(saveKey(client, [3, 4, 6], "A", "C"), /changed elsewhere/);
   assert.equal(device.writes.length, 1);
-  link.close();
+  await link.close();
   client.free();
   const next = await bluetoothLink(device);
   const reopened = await connect(next);
@@ -133,7 +135,7 @@ test("read four layers, write one key on the right and read it back after reconn
   for (const code of ["MO(1)", "User0", "WM(Space, LCtrl | LGui)", "Transparent", "No"]) {
     fresh[53] = await saveKey(reopened, [0, 4, 5], fresh[53], code);
   }
-  next.close();
+  await next.close();
   reopened.free();
 });
 
@@ -143,7 +145,7 @@ test("reject a different keyboard before reading or writing its map", async () =
   const link = await bluetoothLink(device);
   const client = await connect(link);
   await assert.rejects(readKeyboard(client), /Choose RMK Lily58/);
-  link.close();
+  await link.close();
   client.free();
 });
 
@@ -152,7 +154,7 @@ test("fail a mismatched readback and end a pending receive on disconnect", async
   await assert.rejects(saveKey(client, [0, 4, 5], "No", "A"), /Readback differs/);
   const link = await bluetoothLink(new Keyboard());
   const pending = link.recv();
-  link.close();
+  await link.close();
   assert.equal((await pending).length, 0);
   await assert.rejects(timed(new Promise(() => {}), 5), /No reply/);
 });
@@ -171,10 +173,11 @@ test("filter by Lily58 and Rynk, write unpadded chunks and handle a Bluetooth dr
   device.gatt.disconnect();
   assert.equal((await pending).length, 0);
   await assert.rejects(link.send(bytes), /disconnected/);
-  link.close();
+  await link.close();
   assert.equal(drops, 1);
   const next = await bluetoothLink(device, () => drops++);
-  next.close();
+  await next.close();
+  assert.equal(device.stops, 1);
   assert.equal(drops, 1);
 });
 

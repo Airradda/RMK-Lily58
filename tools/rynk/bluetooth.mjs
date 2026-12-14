@@ -29,10 +29,14 @@ export async function bluetoothLink(device, onDrop) {
     finish();
     onDrop?.();
   }
-  function close() {
+  async function close() {
     if (closed) return;
     finish();
-    // Releasing this page's GATT connection also ends its notifications.
+    // Linux keeps the paired keyboard connected for typing. Finish unsubscribing
+    // before another session can subscribe to the same characteristic.
+    if (rx && device.gatt.connected) {
+      await timed(rx.stopNotifications(), 2000).catch(() => {});
+    }
     device.gatt.disconnect();
   }
 
@@ -46,7 +50,7 @@ export async function bluetoothLink(device, onDrop) {
     await timed(rx.startNotifications());
     if (closed) throw new Error("Bluetooth disconnected.");
   } catch (error) {
-    close();
+    await close();
     if (error.name === "NotFoundError") {
       throw new Error("Rynk service missing. Check the left firmware and refresh the Linux pairing.");
     }
