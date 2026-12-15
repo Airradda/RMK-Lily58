@@ -49,6 +49,10 @@ Both nice!view displays use the same status layout. The original monogram shows 
 
 On the nice!nano v2, the driver brings `P0_13` high to enable external VCC and waits 50 ms before using SPI. [ZMK nice!nano v2 board definition](https://github.com/zmkfirmware/zmk/blob/v0.2/app/boards/arm/nice_nano/nice_nano_v2.dts)
 
+Each half estimates its own battery percentage from the nice!nano v2 supply voltage. Compare readings with USB unplugged. The percentage can fluctuate under load. RMK samples the battery at startup and about every 30 seconds.
+
+Both halves wait for a keypress when the matrix is idle. After five minutes without input, the displays blank and RMK requests a slower Bluetooth connection between halves. To check wake-up, try a key on each half after separate idle periods and verify that the first character appears.
+
 The lock dot shows the host's Caps Lock state. This layout hides Num Lock because the keymap has no Num Lock binding. To show it in a custom layout, turn on **Show Num Lock** under **Lock indicators** in the display lab.
 
 Open the [display lab](tools/display-lab.html) in a browser to try layouts on both 68 × 160 panels. Select a panel, then drag an element on the canvas or select it from the element list to edit its coordinates and font. Use the checkboxes in the element list to show or hide items, and **Keyboard state** to try different layers and status values. Save or load the draft JSON under **Layout file**. The firmware builds from [display-layout.json](src/display-layout.json). Update that file with an exported design and rebuild both UF2s to apply it.

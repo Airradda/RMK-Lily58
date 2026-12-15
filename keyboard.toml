@@ -68,6 +68,7 @@ _     _     _     _     _     _     User0 User1  _ _ _     _     _ _
 
 [rmk]
 ble_profiles_num = 5
+split_central_sleep_timeout_seconds = 300
 
 [event.layer_change]
 # Leave room for press and release updates while the display or split link is busy.
@@ -108,6 +109,8 @@ rows = 5
 cols = 6
 row_offset = 0
 col_offset = 6
+# The peripheral needs its own nice!nano v2 battery input.
+battery_adc_pin = "vddh"
 
 [split.peripheral.matrix]
 matrix_type = "normal"
