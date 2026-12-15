@@ -120,6 +120,16 @@
             '';
           };
 
+          # Keep Rynk's storage and split timing. Request a host event at
+          # least every 30 ms when idle at either negotiated interval.
+          rynkLowLatency = rynkFirmware.overrideAttrs (old: {
+            postPatch = old.postPatch + ''
+              substituteInPlace "$cargoDepsCopy/rmk-0.9.0/src/ble/mod.rs" \
+                --replace-fail '(Duration::from_millis(15), 30, Duration::from_secs(6))' '(Duration::from_millis(15), 1, Duration::from_secs(6))' \
+                --replace-fail '(Duration::from_micros(7500), 60, Duration::from_secs(6))' '(Duration::from_micros(7500), 3, Duration::from_secs(6))'
+            '';
+          });
+
           firmwareCheck = image: pkgs.runCommand "lily58-uf2-check" {
             nativeBuildInputs = [ pkgs.python3 ];
           } ''
@@ -133,12 +143,14 @@
       packages = forLinux (system: {
         default = (forHost system).firmware;
         rynk = (forHost system).rynkFirmware;
+        rynk-low-latency = (forHost system).rynkLowLatency;
         rynk-client = (forHost system).rynkClient;
         editor = (forHost system).editor;
       });
       checks = forLinux (system: let host = forHost system; in {
         firmware = host.firmwareCheck host.firmware;
         rynk = host.firmwareCheck host.rynkFirmware;
+        rynk-low-latency = host.firmwareCheck host.rynkLowLatency;
         editor = host.editor.tests;
       });
     };

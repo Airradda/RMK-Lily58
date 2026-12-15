@@ -33,6 +33,16 @@ The flake and [Nushell build script](tools/build-firmware.nu) preserve Bluetooth
 
 The standard and Rynk variants store Bluetooth records under different keys. Switching variants or upgrading from an older storage format can reset saved settings. If Linux repeatedly reconnects after such a change, forget only **RMK Lily58** on the host and pair it once on the same keyboard profile.
 
+### Testing Bluetooth typing delays
+
+For delays on both halves, try the optional Rynk build below. It asks the computer to allow at most 30 ms between idle radio events, down from about 460 ms. A keypress can already trigger earlier transmission, so the idle interval alone does not predict typing delay. The host can reject the request. More frequent radio activity can shorten left-half battery life.
+
+```nu
+nix build path:.#rynk-low-latency --out-link target/rynk-low-latency
+```
+
+Flash only `target/rynk-low-latency/lily58-left.uf2`. This keeps the Rynk storage ID, split link settings and five-minute sleep timer. Unplug USB, allow 15 seconds for Bluetooth negotiation, then compare continuous typing and the first few keys after a short pause. If delays persist, compare with the left half connected directly over USB. Flash `target/rynk/lily58-left.uf2` to restore the regular timing.
+
 ### Launch and edit
 
 ```nu
