@@ -82,6 +82,10 @@
             cargoLock.lockFile = ./Cargo.lock;
             nativeBuildInputs = tools;
             env = buildEnv;
+            # Replace the timestamp-based ID in the private copy of RMK.
+            prePatch = ''
+              cp ${./tools/rmk-build.rs} "$cargoDepsCopy/rmk-0.9.0/build.rs"
+            '';
             # These are bare-metal binaries and can't run on the build host.
             doCheck = false;
             auditable = false;
@@ -119,7 +123,7 @@
           firmwareCheck = image: pkgs.runCommand "lily58-uf2-check" {
             nativeBuildInputs = [ pkgs.python3 ];
           } ''
-            python3 ${./nix/check-uf2.py} ${image} ${./keyboard.toml}
+            python3 ${./nix/check-uf2.py} ${image} ${./keyboard.toml} ${image.pname}
             touch "$out"
           '';
         };

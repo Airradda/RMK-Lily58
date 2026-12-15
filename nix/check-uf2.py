@@ -15,12 +15,17 @@ APPLICATION_START = 0x1000
 BOOTLOADER_START = 0xF4000
 
 
-def check_image(image, flash_limit):
+# The released IDs must survive clean builds. A new ID erases saved bonds.
+STORAGE_IDS = {"rmk-lily58": 0x09C2A1E3, "rmk-lily58-rynk": 0x05E8C2D5}
+
+
+def check_image(image, flash_limit, storage_id):
     if not image or len(image) % BLOCK_SIZE:
         raise ValueError("file must contain whole 512-byte UF2 blocks")
 
     block_count = len(image) // BLOCK_SIZE
     flash_end = APPLICATION_START
+    payload = bytearray()
     for index in range(block_count):
         offset = index * BLOCK_SIZE
         magic1, magic2, flags, address, size, number, total, family = HEADER.unpack_from(image, offset)
@@ -38,14 +43,18 @@ def check_image(image, flash_limit):
         if index == 0 and (address != APPLICATION_START or size < 8):
             raise ValueError("image is missing the application vector table")
         flash_end = address + size
+        payload.extend(image[offset + HEADER.size : offset + HEADER.size + size])
 
+    if struct.pack("<I", storage_id) not in payload:
+        raise ValueError(f"missing RMK storage ID {storage_id:#010x}, check bond compatibility")
     (reset_vector,) = struct.unpack_from("<I", image, HEADER.size + 4)
     if reset_vector % 2 != 1 or not APPLICATION_START <= reset_vector < flash_end:
         raise ValueError("reset vector does not point to Thumb code in the application")
     return block_count
 
 
-firmware_dir, config_path = map(Path, sys.argv[1:])
+firmware_dir, config_path = map(Path, sys.argv[1:3])
+storage_id = STORAGE_IDS[sys.argv[3]]
 with config_path.open("rb") as config:
     flash_limit = min(tomllib.load(config)["storage"]["start_addr"], BOOTLOADER_START)
 
@@ -53,7 +62,7 @@ images = []
 for name in ("lily58-left.uf2", "lily58-right.uf2"):
     try:
         image = (firmware_dir / name).read_bytes()
-        blocks = check_image(image, flash_limit)
+        blocks = check_image(image, flash_limit, storage_id)
     except (OSError, ValueError) as error:
         sys.exit(f"{name}: {error}")
     print(f"{name}: {blocks} valid nRF52840 blocks")

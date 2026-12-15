@@ -23,9 +23,15 @@ mkdir target
 nix build path:.#rynk --out-link target/rynk
 ```
 
-Flash only `target/rynk/lily58-left.uf2` if the right half already runs this project's RMK 0.9.0 firmware. A new build can reset bindings and Bluetooth bonds. Keep a record of edits you want to preserve. Enabling Rynk also exposes a USB configuration interface in the firmware, so use this build only with trusted hosts.
+Flash only `target/rynk/lily58-left.uf2` if the right half already runs this project's RMK 0.9.0 firmware. Enabling Rynk also exposes a USB configuration interface in the firmware, so use this build only with trusted hosts.
 
-Pair **RMK Lily58** in Linux and keep it connected over Bluetooth. If the browser cannot find the keyboard, check the active Bluetooth profile. Linux may cache the old service list after flashing. If necessary, remove just the Lily58 pairing and pair it again.
+Pair **RMK Lily58** in Linux and keep it connected over Bluetooth. If the browser cannot find the keyboard, check the active Bluetooth profile.
+
+### Bluetooth pairing across updates
+
+The flake and [Nushell build script](tools/build-firmware.nu) preserve Bluetooth bonds across compatible flashes of the same variant, starting with the five-minute sleep build. Rynk also keeps saved key bindings, so use the editor to change an existing layout. Plain `cargo build` uses RMK's timestamp-based storage ID and can erase bonds after a clean rebuild.
+
+The standard and Rynk variants store Bluetooth records under different keys. Switching variants or upgrading from an older storage format can reset saved settings. If Linux repeatedly reconnects after such a change, forget only **RMK Lily58** on the host and pair it once on the same keyboard profile.
 
 ### Launch and edit
 
@@ -83,7 +89,7 @@ Use Rust stable with the ARM target, `arm-none-eabi-gcc` on PATH, and libclang d
 rustup target add thumbv7em-none-eabihf
 rustup component add llvm-tools
 cargo install --locked cargo-binutils cargo-hex-to-uf2
-cargo build --release --locked --bins
+nu tools/build-firmware.nu
 
 mkdir target/uf2
 for half in [lily58-left lily58-right] {
