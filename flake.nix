@@ -110,6 +110,7 @@
           rynkFirmware = firmware.overrideAttrs {
             pname = "rmk-lily58-rynk";
             postPatch = ''
+              patch -d "$cargoDepsCopy/rmk-0.9.0" -p1 < ${./nix/rynk-sleep.patch}
               substituteInPlace Cargo.toml --replace-fail '"split", "storage"' '"rynk", "split", "storage"'
               substituteInPlace keyboard.toml --replace-fail 'vial_enabled = false' 'vial_enabled = false
               rynk_enabled = true'

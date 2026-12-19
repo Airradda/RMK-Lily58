@@ -1,0 +1,81 @@
+--- a/src/ble/sleep.rs
++++ b/src/ble/sleep.rs
+@@ -6,7 +6,22 @@
+ //! display, and on split centrals the per-link connection-parameter followers
+ //! in `split::ble::central`.
+ 
+-use core::sync::atomic::{AtomicBool, Ordering};
++use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
++
++// Lily58 reserves BT (4,11), which has no physical switch. The high bit
++// distinguishes this setting from ordinary User actions and older firmware.
++static IDLE_MINUTES: AtomicU8 = AtomicU8::new(0);
++
++pub(crate) fn configure_idle(action: rmk_types::action::KeyAction) -> rmk_types::action::KeyAction {
++    use rmk_types::action::{Action, KeyAction};
++    let minutes = match action {
++        KeyAction::Single(Action::User(value @ 129..=248)) => value - 128,
++        _ => 15,
++    };
++    IDLE_MINUTES.store(minutes, Ordering::Relaxed);
++    report_activity();
++    KeyAction::Single(Action::User(128 + minutes))
++}
+ 
+ use embassy_futures::select::{Either, select};
+ use embassy_sync::signal::Signal;
+@@ -50,21 +65,21 @@
+         return;
+     }
+ 
+-    info!(
+-        "Sleep manager started with {}s timeout",
+-        SPLIT_CENTRAL_SLEEP_TIMEOUT_SECONDS
+-    );
+-    manage_sleep_state(Duration::from_secs(SPLIT_CENTRAL_SLEEP_TIMEOUT_SECONDS.into())).await
++    manage_sleep_state(Duration::from_secs(900)).await
+ }
+ 
+ /// The sleep state machine, separate from [`run_sleep_manager`] only so tests
+ /// can drive it with a short timeout (the configured one is 0 in test builds).
+ async fn manage_sleep_state(idle_timeout: Duration) -> ! {
+     loop {
+         // Awake: sleep once the keyboard has been idle for `idle_timeout`, or as
+         // soon as something asks us to. The input is polled first so activity
+         // racing the timeout wins the tie instead of causing a spurious sleep.
+         loop {
++            let idle_timeout = match IDLE_MINUTES.load(Ordering::Relaxed) {
++                0 => idle_timeout,
++                minutes => Duration::from_secs(60 * u64::from(minutes)),
++            };
+             match select(SLEEP_INPUT.wait(), Timer::after(idle_timeout)).await {
+                 Either::First(true) | Either::Second(_) => break,
+                 Either::First(false) => debug!("Activity detected, resetting sleep timeout"),
+--- a/src/host/rynk/mod.rs
++++ b/src/host/rynk/mod.rs
+@@ -39,6 +39,11 @@
+         let mut ctx = KeyboardContext::new(keymap);
+         // Layout is fixed at macro expansion time, like Vial's keyboard-def.
+         ctx.layout_blob = config.layout_blob;
++        // Publish the default in RAM on first boot. Only an editor save writes flash.
++        let idle = crate::ble::sleep::configure_idle(ctx.get_action(3, 4, 11));
++        keymap.set_action_by_flat_index(239, idle);
++        // A RAM-only capability marker disappears on a firmware downgrade.
++        keymap.set_action_by_flat_index(228, rmk_types::action::KeyAction::Single(rmk_types::action::Action::User(255)));
+         Self {
+             ctx,
+             device: config.device_config,
+--- a/src/host/context.rs
++++ b/src/host/context.rs
+@@ -52,6 +52,11 @@
+     }
+ 
+     pub async fn set_action(&self, layer: u8, row: u8, col: u8, action: KeyAction) {
++        let action = if (layer, row, col) == (3, 4, 11) {
++            crate::ble::sleep::configure_idle(action)
++        } else {
++            action
++        };
+         self.keymap
+             .set_action_at(KeyboardEventPos::key_pos(col, row), layer as usize, action);
+         #[cfg(feature = "storage")]
