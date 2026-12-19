@@ -111,6 +111,8 @@
             pname = "rmk-lily58-rynk";
             postPatch = ''
               patch -d "$cargoDepsCopy/rmk-0.9.0" -p1 < ${./nix/rynk-sleep.patch}
+              cp ${./nix/link-diagnostics.rs} "$cargoDepsCopy/rmk-0.9.0/src/ble/diagnostics.rs"
+              patch -d "$cargoDepsCopy/rmk-0.9.0" -p1 < ${./nix/link-diagnostics.patch}
               substituteInPlace Cargo.toml --replace-fail '"split", "storage"' '"rynk", "split", "storage"'
               substituteInPlace keyboard.toml --replace-fail 'vial_enabled = false' 'vial_enabled = false
               rynk_enabled = true'
@@ -131,6 +133,13 @@
             '';
           });
 
+          rynkShortScan = rynkFirmware.overrideAttrs (old: {
+            postPatch = old.postPatch + ''
+              substituteInPlace "$cargoDepsCopy/rmk-0.9.0/src/ble/diagnostics.rs" \
+                --replace-fail 'HOST_WINDOW_MS: u8 = 30' 'HOST_WINDOW_MS: u8 = 10'
+            '';
+          });
+
           firmwareCheck = image: pkgs.runCommand "lily58-uf2-check" {
             nativeBuildInputs = [ pkgs.python3 ];
           } ''
@@ -145,6 +154,7 @@
         default = (forHost system).firmware;
         rynk = (forHost system).rynkFirmware;
         rynk-low-latency = (forHost system).rynkLowLatency;
+        rynk-short-scan = (forHost system).rynkShortScan;
         rynk-client = (forHost system).rynkClient;
         editor = (forHost system).editor;
       });
@@ -152,6 +162,7 @@
         firmware = host.firmwareCheck host.firmware;
         rynk = host.firmwareCheck host.rynkFirmware;
         rynk-low-latency = host.firmwareCheck host.rynkLowLatency;
+        rynk-short-scan = host.firmwareCheck host.rynkShortScan;
         editor = host.editor.tests;
       });
     };

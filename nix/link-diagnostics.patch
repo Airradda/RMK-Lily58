@@ -1,0 +1,155 @@
+--- a/src/ble/mod.rs
++++ b/src/ble/mod.rs
+@@ -54,6 +54,8 @@
+ #[cfg(any(feature = "split", feature = "dongle"))]
+ pub(crate) mod scan;
+ pub(crate) mod sleep;
++pub(crate) mod diagnostics;
++use diagnostics::{record, Event as LinkEvent};
+ 
+ #[cfg(all(feature = "subrating", feature = "_no_subrating"))]
+ compile_error!("You may not enable feature `subrating` on unsupported platforms!");
+@@ -454,6 +456,7 @@
+             GattConnectionEvent::Disconnected { reason } => {
+                 #[cfg(feature = "passkey_entry")]
+                 passkey_state.clear();
++                record(LinkEvent::HostDown, reason.into_inner());
+                 info!("[gatt] disconnected: {:?}", reason);
+                 break;
+             }
+@@ -483,6 +486,7 @@
+             }
+             GattConnectionEvent::Encrypted { security_level, .. } => {
+                 info!("[gatt] encrypted: {:?}", security_level);
++                record(LinkEvent::HostUp, 0);
+                 set_ble_state(BleState::Connected);
+             }
+             GattConnectionEvent::Gatt { event: gatt_event } => {
+--- a/src/ble/sleep.rs
++++ b/src/ble/sleep.rs
+@@ -14,6 +14,7 @@
+ 
+ use crate::SPLIT_CENTRAL_SLEEP_TIMEOUT_SECONDS;
+ use crate::event::{SleepStateEvent, publish_event};
++use super::diagnostics::{record, Event};
+ 
+ /// The latched sleep state.
+ /// - `true`: the keyboard is idle and sleeping
+@@ -72,6 +73,7 @@
+         }
+         info!("Entering sleep mode");
+         SLEEPING_STATE.store(true, Ordering::Release);
++        record(Event::Sleep, 0);
+         publish_event(SleepStateEvent::new(true));
+ 
+         // Asleep: only activity wakes us; further sleep requests change nothing.
+@@ -79,6 +81,7 @@
+ 
+         info!("Waking up from sleep mode due to activity");
+         SLEEPING_STATE.store(false, Ordering::Release);
++        record(Event::Wake, 0);
+         publish_event(SleepStateEvent::new(false));
+     }
+ }
+--- a/src/split/ble/central.rs
++++ b/src/split/ble/central.rs
+@@ -11,7 +11,12 @@
+ 
+ use super::GattSplitMessage;
+ use crate::ble::adv::Adv;
+-use crate::ble::scan::{SPLIT_CENTRAL_SCAN_WINDOW, scan_config, start_scan};
++use crate::ble::scan::{scan_config, start_scan};
++use crate::ble::diagnostics::{record, scan_window, Event as LinkEvent};
++use core::sync::atomic::{AtomicU8, Ordering};
++
++// One peripheral on Lily58. A GATT task can end before a reason arrives.
++static SPLIT_REASON: AtomicU8 = AtomicU8::new(0);
+ use crate::ble::sleep::report_activity;
+ use crate::ble::{update_ble_phy, update_conn_params, wait_for_stack_started};
+ use crate::channel::FLASH_CHANNEL;
+@@ -80,11 +85,13 @@
+             // If there're `Disconnected` peripherals, connect to them first.
+             let targets: heapless::Vec<Address, { crate::SPLIT_PERIPHERALS_NUM }> =
+                 pending.iter().map(|(_, addr)| Address::random(*addr)).collect();
++            let window = scan_window();
++            record(LinkEvent::Connect, window.as_millis() as u8);
+             let config = ConnectConfig {
+                 connect_params: default_split_conn_params(),
+                 scan_config: ScanConfig {
+                     filter_accept_list: &targets,
+-                    ..scan_config(SPLIT_CENTRAL_SCAN_WINDOW)
++                    ..scan_config(window)
+                 },
+             };
+             info!("Start connecting, {} peripheral(s) pending", pending.len());
+@@ -103,12 +110,13 @@
+                 Ok(Err(e)) => {
+                     #[cfg(feature = "defmt")]
+                     let e = defmt::Debug2Format(&e);
++                    record(LinkEvent::ConnectError, 0);
+                     error!("Connect error: {:?}", e);
+                     Timer::after_millis(500).await;
+                     false
+                 }
+                 Err(_) => {
+-                    // None answered.
++                    record(LinkEvent::Timeout, 0);
+                     if crate::state::current_sleep_state() {
+                         warn!("Connect timeout while asleep, keeping {} address(es)", pending.len());
+                     } else {
+@@ -135,7 +143,9 @@
+         } else {
+             // Place the `NoAddr` peripherals by scanning for them.
+             info!("Start scanning peripherals");
+-            let session = start_scan(stack, SPLIT_CENTRAL_SCAN_WINDOW, &[]).await;
++            let window = scan_window();
++            record(LinkEvent::Scan, window.as_millis() as u8);
++            let session = start_scan(stack, window, &[]).await;
+             let event = with_timeout(
+                 Duration::from_secs(30),
+                 select(PERIPHERAL_FOUND.wait(), ended.ready_to_receive()),
+@@ -144,6 +154,7 @@
+             // Wait until the controller has confirmed the stop: it refuses an
+             // initiator until then.
+             session.stop().await;
++            record(LinkEvent::ScanStop, 0);
+             info!("Stop scanning");
+             if let Ok(Either::First((id, addr))) = event {
+                 // The id comes off the air — bounds-check it. Keep the first
+@@ -217,12 +228,14 @@
+     trace!("SPLIT_MESSAGE_MAX_SIZE: {}", SPLIT_MESSAGE_MAX_SIZE);
+     loop {
+         let conn = conns.receive().await;
++        record(LinkEvent::SplitUp, 0);
+         set_peripheral_connected(id, true);
+         if let Err(e) = run_central_manager_task(id, stack, &conn, matrix_config).await {
+             #[cfg(feature = "defmt")]
+             let e = defmt::Debug2Format(&e);
+             error!("BLE central error: {:?}", e);
+         }
++        record(LinkEvent::SplitEnd, SPLIT_REASON.swap(0, Ordering::Relaxed));
+         set_peripheral_connected(id, false);
+         // Dropping the last handle files a disconnect request that the stack
+         // runner serves on its own; the pause lets that finish and lets the
+@@ -424,6 +437,7 @@
+     let conn_events = async {
+         loop {
+             if let ConnectionEvent::Disconnected { reason } = conn.next().await {
++                SPLIT_REASON.store(reason.into_inner(), Ordering::Relaxed);
+                 info!("Connection lost: {:?}", reason);
+                 break;
+             }
+--- a/src/host/rynk/handlers/macro_data.rs
++++ b/src/host/rynk/handlers/macro_data.rs
+@@ -10,6 +10,11 @@
+ 
+ impl Handle<GetMacro> for RynkService<'_> {
+     async fn handle(&self, r: GetMacroRequest) -> Result<MacroData, RynkError> {
++        if r.offset >= u16::MAX - 1 {
++            const _: () = core::assert!(MACRO_DATA_SIZE >= 64);
++            let data = Vec::from_slice(&crate::ble::diagnostics::snapshot(r.offset != u16::MAX)).unwrap();
++            return Ok(MacroData { data });
++        }
+         // Full chunks are zero-filled; length is not an end signal.
+         let mut data: Vec<u8, MACRO_DATA_SIZE> = Vec::new();
+         data.resize_default(MACRO_DATA_SIZE).expect("MACRO_DATA_SIZE matches");
