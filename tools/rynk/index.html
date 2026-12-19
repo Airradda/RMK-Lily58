@@ -54,6 +54,14 @@
             <img class="cat" src="cat.svg" alt="" width="112" height="84">
             <div class="half" id="right" role="group" aria-label="Right half"></div>
           </div>
+          <div class="sleep-row">
+            <label for="sleep">Sleep after</label>
+            <div class="select">
+              <select id="sleep" aria-describedby="sleep-note" disabled></select>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            <span id="sleep-note">Connect to read the idle timeout.</span>
+          </div>
           <div id="binding" role="group" aria-label="Edit selected key" tabindex="-1">
             <div class="selection">
               <span id="cap" aria-hidden="true"></span>

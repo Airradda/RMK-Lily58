@@ -2,6 +2,24 @@
 export const layers = ["Base", "Lower", "Raise", "BT"];
 export const indexOf = (layer, row, col) => layer * 60 + row * 12 + col;
 
+// The two unwired corners of the BT layer are reserved by rynk-sleep.patch.
+export const sleepIndex = indexOf(3, 4, 11);
+const markerIndex = indexOf(3, 4, 0);
+export const sleepOptions = [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+export function sleepMinutes(code) {
+  const minutes = Number(/^User(\d+)$/.exec(code)?.[1]) - 128;
+  return minutes >= 1 && minutes <= 120 ? minutes : undefined;
+}
+export function supportsSleep(matrix) {
+  return matrix[markerIndex] === "User255" && sleepMinutes(matrix[sleepIndex]) !== undefined;
+}
+export function stageSleep(changes, matrix, minutes) {
+  if (!supportsSleep(matrix) || !Number.isInteger(minutes) || minutes < 1 || minutes > 120) {
+    throw new Error("Unsupported sleep setting.");
+  }
+  stage(changes, matrix, sleepIndex, `User${128 + minutes}`);
+}
+
 export function positions(map) {
   const keys = [...map.matchAll(/\((\d+),(\d+)\)/g)].map(([, r, c]) => {
     const row = Number(r), col = Number(c);
@@ -71,7 +89,7 @@ export function describe(action) {
 export function binding(code) {
   if (code === "Transparent" || code === "No") return code;
   if (/^MO\([0-3]\)$/.test(code)) return { Single: { LayerOn: Number(code[3]) } };
-  if (/^User[0-7]$/.test(code)) return { Single: { User: Number(code[4]) } };
+  if (/^User[0-7]$/.test(code) || sleepMinutes(code)) return { Single: { User: Number(code.slice(4)) } };
   const modified = /^WM\((\w+), (.+)\)$/.exec(code);
   if (modified) {
     const held = modified[2].split(" | ");
@@ -143,7 +161,11 @@ export async function saveChanges(client, changes) {
   if (!changes.size) return;
   const indices = [...changes.keys()].sort((a, b) => a - b);
   const { max_bulk_keys: limit } = await client.get_capabilities();
-  const before = await readSelected(client, indices, limit);
+  const before = await readSelected(client, changes.has(sleepIndex)
+    ? [...new Set([...indices, markerIndex])].sort((a, b) => a - b) : indices, limit);
+  if (changes.has(sleepIndex) && (!supportsSleep(before) || !sleepMinutes(changes.get(sleepIndex).code))) {
+    throw new Error("Reconnect with the updated Rynk firmware to set sleep time.");
+  }
   const runs = [];
   for (const i of indices) {
     const { previous, code } = changes.get(i);

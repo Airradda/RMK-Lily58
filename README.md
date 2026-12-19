@@ -16,7 +16,7 @@ The [Rynk editor](tools/rynk/index.html) uses Web Bluetooth to edit both halves 
 
 ### First-time setup
 
-Skip flashing if the left half already runs this project's Rynk build. The normal firmware keeps host editing disabled. To build the optional firmware, run these commands from the repository root.
+Skip flashing if the left half already runs the current Rynk build. The normal firmware keeps host editing disabled. To build the optional firmware, run these commands from the repository root.
 
 ```nu
 mkdir target
@@ -26,6 +26,12 @@ nix build path:.#rynk --out-link target/rynk
 Flash only `target/rynk/lily58-left.uf2` if the right half already runs this project's RMK 0.9.0 firmware. Enabling Rynk also exposes a USB configuration interface in the firmware, so use this build only with trusted hosts.
 
 Pair **RMK Lily58** in Linux and keep it connected over Bluetooth. If the browser cannot find the keyboard, check the active Bluetooth profile.
+
+### Adjust sleep time
+
+Connect in the editor, choose **Sleep after** below the keyboard and click **Apply changes**. Both Rynk builds default to 15 minutes and offer presets from 1 minute to 2 hours. The timer restarts when you apply the change. Allow a few seconds for the left controller to save it before powering down. Longer timeouts can reduce battery life.
+
+If the connected editor shows **Unavailable**, update the left half once with the current Rynk or low-latency Rynk image. The right half follows the left half’s sleep state. The editor uses the two unwired corners of the BT layer for a capability marker and the saved timeout. All 58 physical keys remain available on each layer.
 
 ### Bluetooth pairing across updates
 
@@ -41,7 +47,7 @@ For delays on both halves, try the optional Rynk build below. It asks the comput
 nix build path:.#rynk-low-latency --out-link target/rynk-low-latency
 ```
 
-Flash only `target/rynk-low-latency/lily58-left.uf2`. This keeps the Rynk storage ID, split link settings and five-minute sleep timer. Unplug USB, allow 15 seconds for Bluetooth negotiation, then compare continuous typing and the first few keys after a short pause. If delays persist, compare with the left half connected directly over USB. Flash `target/rynk/lily58-left.uf2` to restore the regular timing.
+Flash only `target/rynk-low-latency/lily58-left.uf2`. This keeps the Rynk storage ID, split link settings and adjustable sleep timer. Unplug USB, allow 15 seconds for Bluetooth negotiation, then compare continuous typing and the first few keys after a short pause. If delays persist, compare with the left half connected directly over USB. Flash `target/rynk/lily58-left.uf2` to restore the regular timing.
 
 ### Launch and edit
 
@@ -67,7 +73,7 @@ On the nice!nano v2, the driver brings `P0_13` high to enable external VCC and w
 
 Each half estimates its own battery percentage from the nice!nano v2 supply voltage. Compare readings with USB unplugged. The percentage can fluctuate under load. RMK samples the battery at startup and about every 30 seconds.
 
-Both halves wait for a keypress when the matrix is idle. After five minutes without input, the displays blank and RMK requests a slower Bluetooth connection between halves. To check wake-up, try a key on each half after separate idle periods and verify that the first character appears.
+Both halves wait for a keypress when the matrix is idle. After the idle timeout (five minutes on standard firmware, initially 15 minutes on Rynk), the displays blank and RMK requests a slower Bluetooth connection between halves. To check wake-up, try a key on each half after separate idle periods and verify that the first character appears.
 
 The lock dot shows the host's Caps Lock state. This layout hides Num Lock because the keymap has no Num Lock binding. To show it in a custom layout, turn on **Show Num Lock** under **Lock indicators** in the display lab.
 

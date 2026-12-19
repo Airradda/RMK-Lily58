@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { connect, initSync } from "./pkg/rynk_wasm.js";
 import { bluetoothLink, filters, timed } from "./bluetooth.mjs";
 import { binding, describe, indexOf, positions, preview, readKeyboard, saveChanges, stage } from "./keyboard.mjs";
+import { sleepIndex, sleepMinutes, sleepOptions, stageSleep, supportsSleep } from "./keyboard.mjs";
 
 initSync({ module: readFileSync(new URL("./pkg/rynk_wasm_bg.wasm", import.meta.url)) });
 const config = JSON.parse(readFileSync(new URL("./layout.json", import.meta.url)));
@@ -150,6 +151,47 @@ test("read four layers, write one key on the right and read it back after reconn
   for (const code of ["MO(1)", "User0", "WM(Space, LCtrl | LGui)", "Transparent", "No"]) {
     fresh[53] = await saveKey(reopened, [0, 4, 5], fresh[53], code);
   }
+  await next.close();
+  reopened.free();
+});
+
+test("sleep setting uses only the unwired BT corners and survives a Rynk reconnect", async () => {
+  const keys = positions(config.layout.map);
+  assert.ok(!keys.some(k => k.row === 4 && [0, 11].includes(k.col)));
+  const device = new Keyboard();
+  const link = await bluetoothLink(device);
+  const client = await connect(link);
+  const changes = new Map();
+  const legacy = await readKeyboard(client);
+  assert.throws(() => stageSleep(changes, legacy, 30), /Unsupported/);
+  // Seed the simulated firmware's two User actions using the real Wasm codec.
+  await client.set_key(3, 4, 0, { Single: { User: 255 } });
+  await client.set_key(3, 4, 11, { Single: { User: 143 } });
+  device.writes.length = 0;
+  const matrix = await readKeyboard(client);
+  assert.ok(supportsSleep(matrix));
+  assert.equal(sleepMinutes(matrix[sleepIndex]), 15);
+  for (const minutes of [0, 121, 2.5]) assert.throws(() => stageSleep(changes, matrix, minutes));
+  for (const minutes of sleepOptions) {
+    stageSleep(changes, matrix, minutes);
+    if (minutes === 15) assert.equal(changes.size, 0);
+    else assert.equal(sleepMinutes(changes.get(sleepIndex).code), minutes);
+  }
+  stage(changes, matrix, 1, "B");
+  await saveChanges(client, changes);
+  assert.equal(device.writes.length, 2);
+  await link.close();
+  client.free();
+  const next = await bluetoothLink(device);
+  const reopened = await connect(next);
+  const fresh = await readKeyboard(reopened);
+  assert.equal(fresh[1], "B");
+  assert.equal(sleepMinutes(fresh[sleepIndex]), 120);
+  changes.clear();
+  stageSleep(changes, fresh, 30);
+  device.matrix[228] = [0];
+  await assert.rejects(saveChanges(reopened, changes), /updated Rynk/);
+  assert.equal(device.writes.length, 2);
   await next.close();
   reopened.free();
 });

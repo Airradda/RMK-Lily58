@@ -1,10 +1,12 @@
 import init, { all_hid_keycodes, connect } from "./pkg/rynk_wasm.js";
 import { bluetoothLink, filters, timed } from "./bluetooth.mjs";
 import { layers, indexOf, legend, positions, preview, readKeyboard, stage, saveChanges } from "./keyboard.mjs";
+import { sleepIndex, sleepMinutes, sleepOptions, stageSleep, supportsSleep } from "./keyboard.mjs";
 
 const byId = id => document.getElementById(id);
 const choice = byId("choice"), save = byId("save"), toggle = byId("connect");
 const changes = new Map();
+const sleep = byId("sleep");
 let draftDevice;
 let layer = 0, selected, defaults, matrix, session, lastSave;
 let busy = false;
@@ -28,20 +30,33 @@ function capLabel(code) {
 }
 
 function draftMessage() {
-  if (!changes.size) message("Select a key and choose a new binding.");
-  else if (conflicts()) message("A binding changed elsewhere. Undo or revise the marked conflicts before applying.", true);
-  else message("Highlighted changes are pending. Keep editing or apply them together.");
+  if (!changes.size) message("Choose a key to edit or adjust the sleep timer.");
+  else if (conflicts()) message("Settings changed elsewhere. Revise or discard marked conflicts before applying.", true);
+  else message("Changes are pending. Keep editing or apply them together.");
 }
 
 function render() {
   const live = session?.ready;
+  const supported = live && supportsSleep(matrix);
+  const pending = live && changes.get(sleepIndex);
+  const conflict = pending && pending.previous !== matrix[sleepIndex];
+  const minutes = sleepMinutes(pending?.code ?? matrix[sleepIndex]);
+  sleep.disabled = busy || !supported;
+  sleep.value = !live ? "15" : supported ? String(minutes) : "";
+  sleep.classList.toggle("pending", Boolean(pending));
+  sleep.classList.toggle("conflict", Boolean(conflict));
+  byId("sleep-note").textContent = !live ? "Connect to read the idle timeout." :
+    !supported ? "Update the left Rynk firmware to adjust sleep." :
+    conflict ? "Timeout changed elsewhere. Choose again or discard." :
+    pending ? "Pending · Apply changes to save on the keyboard." :
+    "Both displays turn off after this much inactivity.";
   toggle.disabled = busy || !navigator.bluetooth;
   toggle.querySelector("span").textContent = live ? "Disconnect" : "Connect Bluetooth";
   byId("source").textContent = live ? "Live over Bluetooth" : "Firmware preview";
   byId("source").classList.toggle("live", Boolean(live));
   for (const [i, button] of [...byId("layers").children].entries()) {
     button.setAttribute("aria-pressed", i === layer);
-    const count = [...changes.keys()].filter(index => Math.floor(index / 60) === i).length;
+    const count = [...changes.keys()].filter(index => index !== sleepIndex && Math.floor(index / 60) === i).length;
     button.querySelector(".count").textContent = count || "";
   }
   for (const key of keys) {
@@ -80,6 +95,10 @@ function render() {
 }
 
 function buildBoard() {
+  sleep.append(new Option("Unavailable", ""));
+  for (const minutes of sleepOptions) {
+    sleep.append(new Option(minutes === 1 ? "1 minute" : `${minutes} minutes`, minutes));
+  }
   layers.forEach((name, i) => {
     const button = document.createElement("button");
     button.className = "btn";
@@ -160,10 +179,10 @@ async function openKeyboard() {
     else message("Reconnected. All pending changes are already on the keyboard.");
   } else if (lastSave && lastSave.id === device.id) {
     const matches = [...lastSave.edits].every(([i, edit]) => matrix[i] === edit.code);
-    message(matches ? "Reconnected. All bindings from the last save match." :
-      "One or more bindings differ from the last save. Check the live keymap.", !matches);
+    message(matches ? "Reconnected. All changes from the last save match." :
+      "Some settings differ from the last save. Check the live keyboard.", !matches);
   } else {
-    message("All four layers loaded. Select a key and choose a new binding.");
+    message("All four layers loaded. Choose a key to edit or adjust the sleep timer.");
   }
 }
 
@@ -201,6 +220,12 @@ try {
   throw error;
 }
 
+sleep.onchange = () => {
+  draftDevice = session.id;
+  stageSleep(changes, matrix, Number(sleep.value));
+  render();
+  draftMessage();
+};
 choice.onchange = () => {
   draftDevice = session.id;
   stage(changes, matrix, selectedIndex(), choice.value || matrix[selectedIndex()]);

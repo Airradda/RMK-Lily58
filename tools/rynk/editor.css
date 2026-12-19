@@ -124,6 +124,15 @@ nav button[aria-pressed=true] small { background: var(--mauve); color: var(--cru
 .key.conflict { border-color: var(--red) }
 .key.conflict::after { content: "!"; background: var(--red); color: var(--crust); width: 15px; height: 15px; font: 800 13px/15px var(--mono) }
 
+.sleep-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+  padding: 12px 2.7%; border-top: 1px solid var(--surface0); font-size: 14px;
+}
+.sleep-row .select { flex: 0 1 164px }
+.sleep-row label { font-weight: 600 }
+#sleep-note { color: var(--subtext) }
+#sleep.pending { border-color: var(--peach) }
+#sleep.conflict { border-color: var(--red) }
 #binding {
   display: grid; grid-template-columns: 1fr 1.1fr auto; align-items: center;
   gap: clamp(16px, 3vw, 48px); border-top: 1px solid var(--surface0);
