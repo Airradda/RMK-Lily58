@@ -39,6 +39,20 @@ The flake and [Nushell build script](tools/build-firmware.nu) preserve Bluetooth
 
 The standard and Rynk variants store Bluetooth records under different keys. Switching variants or upgrading from an older storage format can reset saved settings. If Linux repeatedly reconnects after such a change, forget only **RMK Lily58** on the host and pair it once on the same keyboard profile.
 
+### Diagnosing Bluetooth disconnects
+
+Start with the regular Rynk left image. In the editor, connect and open **Bluetooth diagnostics → Read snapshot**. After a dropout, reconnect to the same keyboard and read again before resetting or flashing. The left half keeps counters and the most recent seven events in RAM. **Through last host disconnect** keeps the six preceding events and that disconnect even if later retries fill the live history. Times are relative to each snapshot read. No key data is collected.
+
+Check whether a split session ended and a connection attempt or discovery scan started before the host disconnected. The window next to an attempt is the requested scan window. A split session can end without a controller reason, including during service discovery. Event order reflects when firmware tasks observed changes. It cannot establish radio interference by itself. A reboot clears all counters and history.
+
+For a comparison, keep the same sleep setting and use the experimental build below on the left half only.
+
+```nu
+nix build path:.#rynk-short-scan --out-link target/rynk-short-scan
+```
+
+The regular and low-latency images request 30 ms of scanning per 100 ms. The experimental image uses regular host timing and requests 10 ms for split connection attempts and discovery started while Bluetooth is connected to the host. It retains 30 ms otherwise. The shorter window can slow right-half recovery. Compare host disconnect counts over similar periods and record the snapshot before switching images.
+
 ### Testing Bluetooth typing delays
 
 For delays on both halves, try the optional Rynk build below. It asks the computer to allow at most 30 ms between idle radio events, down from about 460 ms. A keypress can already trigger earlier transmission, so the idle interval alone does not predict typing delay. The host can reject the request. More frequent radio activity can shorten left-half battery life.

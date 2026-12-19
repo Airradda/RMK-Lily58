@@ -1,5 +1,6 @@
 import init, { all_hid_keycodes, connect } from "./pkg/rynk_wasm.js";
 import { bluetoothLink, filters, timed } from "./bluetooth.mjs";
+import { counters, readDiagnostics } from "./diagnostics.mjs";
 import { layers, indexOf, legend, positions, preview, readKeyboard, stage, saveChanges } from "./keyboard.mjs";
 import { sleepIndex, sleepMinutes, sleepOptions, stageSleep, supportsSleep } from "./keyboard.mjs";
 
@@ -7,6 +8,7 @@ const byId = id => document.getElementById(id);
 const choice = byId("choice"), save = byId("save"), toggle = byId("connect");
 const changes = new Map();
 const sleep = byId("sleep");
+const refresh = byId("refresh-links");
 let draftDevice;
 let layer = 0, selected, defaults, matrix, session, lastSave;
 let busy = false;
@@ -37,6 +39,7 @@ function draftMessage() {
 
 function render() {
   const live = session?.ready;
+  refresh.disabled = busy || !live;
   const supported = live && supportsSleep(matrix);
   const pending = live && changes.get(sleepIndex);
   const conflict = pending && pending.previous !== matrix[sleepIndex];
@@ -89,7 +92,7 @@ function render() {
   choice.disabled = busy || !live;
   byId("undo").disabled = busy || !edit;
   byId("discard").disabled = busy || !changes.size;
-  save.textContent = busy && live ? "Applying…" : changes.size === 1 ? "Apply 1 change" :
+  save.textContent = busy && live && !session.readingLinks ? "Applying…" : changes.size === 1 ? "Apply 1 change" :
     changes.size ? `Apply ${changes.size} changes` : "Apply changes";
   save.disabled = busy || !live || !changes.size || conflicts();
 }
@@ -219,6 +222,46 @@ try {
   message("Could not load the editor. " + error.message, true);
   throw error;
 }
+
+function showHistory(id, events) {
+  const list = byId(id);
+  list.replaceChildren();
+  for (const { ageMs, label } of events) {
+    const row = document.createElement("li"), age = document.createElement("small");
+    age.textContent = `−${(ageMs / 1000).toFixed(3)} s`;
+    row.append(age, label);
+    list.append(row);
+  }
+  if (!events.length) list.textContent = "No events recorded.";
+}
+
+refresh.onclick = () => {
+  const current = session;
+  current.readingLinks = true;
+  refresh.textContent = "Reading…";
+  run(async () => {
+    const result = await timed(readDiagnostics(current.client), 8000);
+    byId("link-results").hidden = !result;
+    if (!result) {
+      byId("snapshot").textContent = "Update the left Rynk firmware to enable diagnostics.";
+      return;
+    }
+    byId("snapshot").textContent = `Snapshot at ${new Date().toLocaleTimeString()} · ${result.windowMs} ms scan window with host connected`;
+    const counts = byId("counts");
+    counts.replaceChildren();
+    counters.forEach((name, i) => {
+      const term = document.createElement("dt"), value = document.createElement("dd");
+      term.textContent = name;
+      value.textContent = result.counts[i];
+      counts.append(term, value);
+    });
+    showHistory("history", result.history);
+    showHistory("last-drop", result.lastDrop);
+  }).finally(() => {
+    current.readingLinks = false;
+    refresh.textContent = "Read snapshot";
+  });
+};
 
 sleep.onchange = () => {
   draftDevice = session.id;

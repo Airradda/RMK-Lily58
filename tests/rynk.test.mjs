@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { connect, initSync } from "./pkg/rynk_wasm.js";
 import { bluetoothLink, filters, timed } from "./bluetooth.mjs";
+import { readDiagnostics } from "./diagnostics.mjs";
 import { binding, describe, indexOf, positions, preview, readKeyboard, saveChanges, stage } from "./keyboard.mjs";
 import { sleepIndex, sleepMinutes, sleepOptions, stageSleep, supportsSleep } from "./keyboard.mjs";
 
@@ -107,6 +108,11 @@ class Keyboard extends EventTarget {
         break;
       }
       case 0x101: payload = this.matrix[pos]; break;
+      case 0x201:
+        assert.deepEqual([row, col], [255, 3]);
+        assert.ok(layer === 255 || layer === 254);
+        payload = [64, ...(layer === 255 ? this.diagnostics : this.lastDrop)];
+        break;
       case 0x102:
         this.writes.push([layer, row, col, action]);
         this.matrix[pos] = action;
@@ -123,6 +129,40 @@ class Keyboard extends EventTarget {
     }
   }
 }
+
+test("read a fragmented diagnostic snapshot without writing any settings", async () => {
+  const device = new Keyboard();
+  device.diagnostics = new Uint8Array(64);
+  const link = await bluetoothLink(device);
+  const client = await connect(link);
+  try {
+    assert.equal(await readDiagnostics(client), null);
+    device.diagnostics.set([76, 68, 1, 10, 100, 0, 0, 0, 3, 1, 2, 0, 7, 0, 1, 0, 1, 0, 4, 0, 4, 0]);
+    device.diagnostics.set([
+      255, 255, 255, 255, 2, 0,
+      10, 0, 0, 0, 3, 10,
+      80, 0, 0, 0, 1, 8,
+    ], 46);
+    device.lastDrop = device.diagnostics.slice();
+    device.diagnostics.fill(0, 22);
+    device.diagnostics.set([99, 0, 0, 0, 8, 0], 58);
+    assert.deepEqual(await readDiagnostics(client), {
+      windowMs: 10, counts: [259, 2, 7, 1, 1, 4, 4],
+      history: [{ ageMs: 1, label: "Host link encrypted" }],
+      lastDrop: [
+        { ageMs: 101, label: "Split session ended · reason unavailable" },
+        { ageMs: 90, label: "Split connection attempt · 10 ms window" },
+        { ageMs: 20, label: "Host disconnected · HCI 0x08" },
+      ]
+    });
+    device.diagnostics[2] = 2;
+    await assert.rejects(readDiagnostics(client), /Unknown diagnostics format/);
+    assert.deepEqual(device.writes, []);
+  } finally {
+    await link.close();
+    client.free();
+  }
+});
 
 async function saveKey(client, position, previous, code) {
   const index = indexOf(...position);

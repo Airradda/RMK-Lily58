@@ -179,6 +179,18 @@ select { width: 100%; font-weight: 500; appearance: none; padding-right: 38px; b
 code { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere }
 footer { padding-top: 18px; border-top: 1px solid var(--surface0); color: var(--overlay2); font: 500 13px/1.5 var(--mono) }
 footer b { margin: 0 4px }
+.diagnostics { padding-block: 12px; border-top: 1px solid var(--surface0); font-size: 14px }
+.diagnostics summary { color: var(--mauve); font-weight: 650; cursor: pointer }
+.diag-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; color: var(--subtext) }
+.diag-results:not([hidden]) {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 8px 36px; padding: 16px; margin-top: 14px; background: var(--mantle); border-radius: 12px;
+}
+.diag-results h2 { font-size: 15px; margin: 0 0 8px }
+.diag-results dl, .diag-results ol { margin: 0; padding: 0; list-style: none }
+.diag-results dl, .diag-results li { display: grid; gap: 6px 14px; grid-template-columns: 1fr auto }
+.diag-results li { padding-bottom: 6px; grid-template-columns: minmax(9ch, auto) 1fr }
+.diag-results dd, .diag-results small { margin: 0; font: 500 13px/1.6 var(--mono); color: var(--lavender) }
 
 @media (hover: hover) and (pointer: fine) {
   button:enabled:hover, select:enabled:hover { background-color: var(--surface1); color: var(--text); border-color: var(--surface2) }

@@ -111,6 +111,18 @@
             </div>
           </div>
         </div>
+        <details class="diagnostics">
+          <summary>Bluetooth diagnostics</summary>
+          <div class="diag-actions">
+            <button id="refresh-links" disabled>Read snapshot</button>
+            <span id="snapshot" role="status">Connect and read after a dropout, before restarting the left half.</span>
+          </div>
+          <div class="diag-results" hidden id="link-results">
+            <section><h2>Since left half started</h2><dl id="counts"></dl></section>
+            <section><h2>Recent events · oldest first</h2><ol id="history"></ol></section>
+            <section><h2>Through last host disconnect</h2><ol id="last-drop"></ol></section>
+          </div>
+        </details>
         <footer><span>RMK 0.9.0 <b>·</b> Rynk</span><span>58 keys <b>·</b> 4 layers</span></footer>
       </div>
     </section>
